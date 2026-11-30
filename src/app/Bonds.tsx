@@ -8,6 +8,7 @@ import { MyBonds } from "./components/MyBonds";
 import { ClaimNoticeDialog, hasSeenClaimNotice, markClaimNoticeSeen } from "./components/ClaimNoticeDialog";
 import { useEarned } from "../hooks/useEarned";
 import { useBondClaims } from "../hooks/useBondClaims";
+import { useSaleWindowRewards } from "../hooks/useSaleWindowRewards";
 import { useBondApy } from "../hooks/useBondApy";
 import { shortAddress } from "../lib/flare";
 import { fmtPct, fmtFlrWei } from "../lib/rewards";
@@ -33,16 +34,22 @@ export default function Bonds() {
 
   const earned = useEarned(viewedAddress);
   const claims = useBondClaims(viewedAddress);
+  const saleWindow = useSaleWindowRewards(viewedAddress);
   const bondApy = useBondApy();
   const lifetimeWei = useMemo(
     () => claims.perTier.reduce((total, tier) => total + tier.lifetimeWei, 0n),
     [claims.perTier],
   );
-  const busy = claims.phase === "processing" || claims.phase === "claiming";
+  const busy =
+    claims.phase === "processing" ||
+    claims.phase === "claiming" ||
+    saleWindow.phase === "claiming";
+  const claimableWei = claims.claimableWei + saleWindow.claimableWei;
+  const mayClaim = claims.mayClaim || saleWindow.mayClaim;
   const claimLabel =
     claims.phase === "processing"
       ? "Updating payouts..."
-      : claims.phase === "claiming"
+      : claims.phase === "claiming" || saleWindow.phase === "claiming"
         ? "Claiming..."
         : "Claim all";
 
@@ -61,32 +68,62 @@ export default function Bonds() {
     setInput(connectedAddress ?? "");
   }
 
-  function runClaim(tierKey: string | null) {
+  async function runClaim(tierKey: string | null) {
     if (tierKey) {
-      void claims.claimTier(tierKey);
+      const payout = claims.perTier.find((tier) => tier.tier.key === tierKey);
+      if (payout && (payout.claimableWei > 0n || payout.unprocessedWei > 0n)) {
+        await claims.claimTier(tierKey);
+      }
+      const saleReward = saleWindow.perTier.find((tier) => tier.tier.key === tierKey);
+      if (saleReward && saleReward.claimableWei > 0n) {
+        await saleWindow.claimTier(tierKey);
+      }
     } else {
-      void claims.claimAll();
+      if (claims.mayClaim) await claims.claimAll();
+      if (saleWindow.mayClaim) await saleWindow.claimAll();
     }
   }
 
+  function includesPayoutClaim(tierKey: string | null): boolean {
+    if (!tierKey) return claims.mayClaim;
+    const payout = claims.perTier.find((tier) => tier.tier.key === tierKey);
+    return !!payout && (payout.claimableWei > 0n || payout.unprocessedWei > 0n);
+  }
+
   function onClaimClick(tierKey: string | null = null) {
-    if (connectedAddress && !hasSeenClaimNotice(connectedAddress)) {
+    if (
+      connectedAddress &&
+      includesPayoutClaim(tierKey) &&
+      !hasSeenClaimNotice(connectedAddress)
+    ) {
       setPendingTierKey(tierKey);
       setNoticeOpen(true);
       return;
     }
-    runClaim(tierKey);
+    void runClaim(tierKey);
   }
 
-  const claimCaption = !claims.isConnected
-    ? "Connect this wallet to claim"
-    : !claims.isViewingConnectedWallet
-      ? "Connect the address shown above to claim"
-      : claims.heldPaid === 0
-        ? "No reward-paying bonds in this wallet"
-        : claims.mayClaim
-          ? "Two wallet confirmations per lot"
-          : "Nothing to claim yet";
+  const claimCaption = saleWindow.active
+    ? !claims.isConnected
+      ? "Connect this wallet to claim"
+      : !claims.isViewingConnectedWallet
+        ? "Connect the address shown above to claim"
+        : saleWindow.isError
+          ? "Sale-window rewards are unavailable. Check your network and try again."
+          : claims.heldPaid + saleWindow.held === 0
+            ? "No reward-paying bonds in this wallet"
+            : mayClaim
+              ? "Wallet confirmations appear for each reward batch"
+              : "Nothing to claim yet"
+    : !claims.isConnected
+      ? "Connect this wallet to claim"
+      : !claims.isViewingConnectedWallet
+        ? "Connect the address shown above to claim"
+        : claims.heldPaid === 0
+          ? "No reward-paying bonds in this wallet"
+          : claims.mayClaim
+            ? "Two wallet confirmations per lot"
+            : "Nothing to claim yet";
 
   return (
     <div className="p-4 lg:p-8">
@@ -178,24 +215,32 @@ export default function Bonds() {
                   <Button
                     variant="action"
                     className="w-full gap-2 sm:w-auto"
-                    disabled={!claims.mayClaim || busy}
+                    disabled={!mayClaim || busy}
                     onClick={() => onClaimClick()}
                   >
                     {busy ? <Loader2 size={16} className="animate-spin" /> : <Gift size={16} />}
                     {claimLabel}
-                    {claims.claimableWei > 0n && (
+                    {claimableWei > 0n && (
                       <span className="rounded-full bg-black/20 px-2 py-0.5 text-xs tabular-nums">
-                        Ready to claim: {fmtFlrWei(claims.claimableWei, 2)} WFLR
+                        Ready to claim: {fmtFlrWei(claimableWei, 2)} WFLR
                       </span>
                     )}
                   </Button>
                   <p className="mt-2 text-xs text-[#8FA0B8]">{claimCaption}</p>
-                  <p className="mt-1 text-xs text-[#8FA0B8]">
-                    0.3% fee goes to the payout contract&apos;s operator
-                  </p>
-                  {claims.lastTx && (
+                  {saleWindow.active ? (
+                    claims.mayClaim && (
+                      <p className="mt-1 text-xs text-[#8FA0B8]">
+                        The 0.3% fee applies only to third-party payout contract claims
+                      </p>
+                    )
+                  ) : (
+                    <p className="mt-1 text-xs text-[#8FA0B8]">
+                      0.3% fee goes to the payout contract&apos;s operator
+                    </p>
+                  )}
+                  {(saleWindow.lastTx ?? claims.lastTx) && (
                     <a
-                      href={`https://flare-explorer.flare.network/tx/${claims.lastTx}`}
+                      href={`https://flare-explorer.flare.network/tx/${saleWindow.lastTx ?? claims.lastTx}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="mt-2 inline-flex items-center gap-1 text-xs text-emerald-400 hover:underline"
@@ -219,11 +264,12 @@ export default function Bonds() {
               compact
               bare
               tiers={claims.perTier}
+              saleWindowTiers={saleWindow.perTier}
               history={earned.data?.bondLots ?? []}
               apyPct={bondApy.apyPct}
-              rewardsLoading={claims.isLoading}
-              claimPhase={claims.phase}
-              activeTierKey={claims.activeTierKey}
+              rewardsLoading={claims.isLoading || saleWindow.isLoading}
+              claimPhase={saleWindow.phase === "claiming" ? "claiming" : claims.phase}
+              activeTierKey={saleWindow.activeTierKey ?? claims.activeTierKey}
               canClaim={claims.isConnected && claims.isViewingConnectedWallet}
               onClaimTier={(tierKey) => onClaimClick(tierKey)}
             />
@@ -243,7 +289,7 @@ export default function Bonds() {
             onContinue={() => {
               markClaimNoticeSeen(connectedAddress);
               setNoticeOpen(false);
-              runClaim(pendingTierKey);
+              void runClaim(pendingTierKey);
               setPendingTierKey(null);
             }}
           />

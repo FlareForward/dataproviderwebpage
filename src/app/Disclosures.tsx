@@ -2,6 +2,14 @@ import { Link } from "react-router";
 import { AlertTriangle, ArrowLeft, FileText, Wallet } from "lucide-react";
 import { CustodySection } from "./components/CustodySection";
 import { STARSHIP2_KNOW_BULLETS, STARSHIP2_SECURITY_NOTES } from "../lib/starship2Copy";
+import { VISITOR_BOND_TIERS } from "../lib/bondLot";
+import {
+  FTSO_V3_BOND_REWARDS_COPY,
+  FTSO_V3_DELEGATION_COPY,
+  FTSO_V3_SNAPSHOT_COPY,
+} from "../lib/ftsoV3Copy";
+
+const HAS_FTSO_V3 = VISITOR_BOND_TIERS.some((tier) => tier.series === "FTSO V3");
 
 /**
  * /nft/disclosures: everything a buyer is entitled to read before they buy,
@@ -68,6 +76,30 @@ export default function Disclosures() {
           </ul>
         </div>
       </section>
+
+      {HAS_FTSO_V3 && (
+        <section id="ftso-v3" className="mt-10 scroll-mt-6">
+          <h2 className="text-xl font-semibold">FTSO V3 term bonds</h2>
+          <div className="glass-panel mt-4 p-5">
+            <h3 className="font-semibold text-[#FAFAFA]">What you should know</h3>
+            <div className="mt-3 space-y-2 text-sm leading-relaxed text-[#8FA0B8]">
+              <p>{FTSO_V3_DELEGATION_COPY}</p>
+              <p>{FTSO_V3_BOND_REWARDS_COPY}</p>
+              <p>{FTSO_V3_SNAPSHOT_COPY}</p>
+            </div>
+            <ul className="mt-4 grid gap-x-8 gap-y-2 text-sm leading-relaxed text-[#8FA0B8] lg:grid-cols-2">
+              {STARSHIP2_KNOW_BULLETS.map((item) => (
+                <li key={item}>• {item}</li>
+              ))}
+            </ul>
+            <h3 className="mt-5 font-semibold text-[#FAFAFA]">Security notes</h3>
+            <ul className="mt-2 grid gap-x-8 gap-y-2 text-sm leading-relaxed text-[#8FA0B8] lg:grid-cols-2">
+              <li>• The sale-window rewards contract pays WFLR only to the wallet that owns every bond in a submitted claim batch.</li>
+              <li>• Each FTSO V3 bond and vault follows the same 12 month term and redemption model as FTSO V2.</li>
+            </ul>
+          </div>
+        </section>
+      )}
 
       <section id="risks" className="mt-10 scroll-mt-6">
         <div className="flex items-center gap-3">

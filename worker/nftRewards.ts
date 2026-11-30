@@ -16,7 +16,7 @@
  * lastClaimed reads, batched ~200 calls per RPC request).
  */
 
-import { CURRENT_LOT, isTermTier } from "../src/lib/bondLot.js";
+import { VISITOR_BOND_TIERS, isTermTier } from "../src/lib/bondLot.js";
 
 const RPC = "https://flare-api.flare.network/ext/C/rpc";
 const BLOCKSCOUT = "https://flare-explorer.flare.network/api";
@@ -43,7 +43,7 @@ const TOKEN_LABELS: Record<string, string> = {
   [WFLR]: "WFLR",
 };
 const TERM_BOND_ADDRESSES = new Set(
-  CURRENT_LOT.tiers
+  VISITOR_BOND_TIERS
     .filter(isTermTier)
     .map((tier) => tier.address?.toLowerCase())
     .filter((address): address is string => !!address),
@@ -112,6 +112,18 @@ export const LOTS: Lot[] = [
     distributor: "0x88f0090D2903Ad7009E6a191F1aE9d8a51d6831F",
     live: true,
   },
+  ...VISITOR_BOND_TIERS.flatMap((tier): Lot[] =>
+    tier.series === "FTSO V3" && tier.distributor
+      ? [
+          {
+            slug: tier.key,
+            name: tier.name,
+            distributor: tier.distributor,
+            live: true,
+          },
+        ]
+      : [],
+  ),
 ];
 
 /**

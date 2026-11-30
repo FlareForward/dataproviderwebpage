@@ -7,7 +7,7 @@
  * page derives everything from chain reads, never from hardcoded numbers,
  * so it cannot drift from the contract.
  */
-import { ADDRESS_RE, TERM_PREVIEW } from "./termPreview.js";
+import { ADDRESS_RE, TERM_PREVIEW, type TermPreviewConfig } from "./termPreview.js";
 
 /** Minimal ABI: only what the storefront reads and calls. */
 export const bondLotAbi = [
@@ -205,6 +205,88 @@ export const bondVaultAbi = [
   },
 ] as const;
 
+/** Sale-window delegation rewards paid to FTSO V3 holders in WFLR. */
+export const saleWindowRewardsAbi = [
+  {
+    type: "function",
+    name: "claim",
+    stateMutability: "nonpayable",
+    inputs: [
+      { name: "bond", type: "address" },
+      { name: "tokenIds", type: "uint256[]" },
+    ],
+    outputs: [{ name: "paid", type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "claimable",
+    stateMutability: "view",
+    inputs: [
+      { name: "bond", type: "address" },
+      { name: "tokenId", type: "uint256" },
+    ],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "claimableMany",
+    stateMutability: "view",
+    inputs: [
+      { name: "bond", type: "address" },
+      { name: "tokenIds", type: "uint256[]" },
+    ],
+    outputs: [{ name: "total", type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "releaseCount",
+    stateMutability: "view",
+    inputs: [{ name: "bond", type: "address" }],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "releaseAt",
+    stateMutability: "view",
+    inputs: [
+      { name: "bond", type: "address" },
+      { name: "index", type: "uint256" },
+    ],
+    outputs: [
+      { name: "cutOff", type: "uint256" },
+      { name: "amountPerBond", type: "uint256" },
+    ],
+  },
+  {
+    type: "function",
+    name: "claimedThrough",
+    stateMutability: "view",
+    inputs: [
+      { name: "bond", type: "address" },
+      { name: "tokenId", type: "uint256" },
+    ],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "totalOwed",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint256" }],
+  },
+  { type: "error", name: "NothingToClaim", inputs: [] },
+  {
+    type: "error",
+    name: "NotBondOwner",
+    inputs: [
+      { name: "bond", type: "address" },
+      { name: "tokenId", type: "uint256" },
+      { name: "caller", type: "address" },
+      { name: "owner", type: "address" },
+    ],
+  },
+] as const;
+
 /** Contract-enforced cap on a single mint call. */
 export const MAX_BATCH_MINT = 25;
 
@@ -293,7 +375,7 @@ export const distributorAbi = [
 export interface BondTier {
   key: string;
   /** FTSO node this tier belongs to. */
-  series: "FTSO V1" | "FTSO V2";
+  series: "FTSO V1" | "FTSO V2" | "FTSO V3";
   /** Share tiers are perpetual; term tiers redeem at maturity. */
   kind?: "share" | "term";
   /** Display name for the tier. */
@@ -357,10 +439,15 @@ const STARSHIP2_ART_CID = {
   "s2-100k": "bafybeibtowcpvbaa3avnzdyy52hbauk77w4s2htccbzvr72hqxe35x4gju", // 005, underwater whale
 } as const;
 
-function withTermPreview(tier: BondTier): BondTier {
+export function withTermPreview(
+  tier: BondTier,
+  preview: TermPreviewConfig | null = TERM_PREVIEW,
+): BondTier {
   if (tier.kind !== "term") return tier;
-  const preview = TERM_PREVIEW?.tiers[tier.key];
-  return preview ? { ...tier, address: preview.address, vault: preview.vault } : tier;
+  const previewTier = preview?.tiers[tier.key];
+  return previewTier
+    ? { ...tier, address: previewTier.address, vault: previewTier.vault }
+    : tier;
 }
 
 const STARSHIP2_TERM_TIERS: BondTier[] = [
@@ -410,6 +497,55 @@ const STARSHIP2_TERM_TIERS: BondTier[] = [
     terms: { priceFlr: 100_000, supply: 50, termMonths: 12 },
   },
 ];
+
+/**
+ * FTSO V3 is invisible until its three bond addresses are populated. The V2
+ * artwork remains in use until the final V3 photographs are delivered.
+ */
+export const FTSO_V3_TERM_TIERS: BondTier[] = [
+  {
+    key: "v3-10k",
+    series: "FTSO V3",
+    kind: "term",
+    name: "FTSO V3 · 10,000 FLR",
+    address: null,
+    vault: null,
+    distributor: null,
+    blurb: "A 12 month FTSO V3 term bond.",
+    imageCid: STARSHIP2_ART_CID["s2-10k"],
+    terms: { priceFlr: 10_000, supply: 250, termMonths: 12 },
+  },
+  {
+    key: "v3-50k",
+    series: "FTSO V3",
+    kind: "term",
+    name: "FTSO V3 · 50,000 FLR",
+    address: null,
+    vault: null,
+    distributor: null,
+    blurb: "A 12 month FTSO V3 term bond.",
+    imageCid: STARSHIP2_ART_CID["s2-50k"],
+    terms: { priceFlr: 50_000, supply: 50, termMonths: 12 },
+  },
+  {
+    key: "v3-100k",
+    series: "FTSO V3",
+    kind: "term",
+    name: "FTSO V3 · 100,000 FLR",
+    address: null,
+    vault: null,
+    distributor: null,
+    blurb: "A 12 month FTSO V3 term bond.",
+    imageCid: STARSHIP2_ART_CID["s2-100k"],
+    terms: { priceFlr: 100_000, supply: 50, termMonths: 12 },
+  },
+];
+
+/** Launch-day address. TERM_PREVIEW may override it only in local development. */
+const FTSO_V3_SALE_WINDOW_REWARDS_DEPLOYMENT: `0x${string}` | null = null;
+
+export const SALE_WINDOW_REWARDS_ADDRESS: `0x${string}` | null =
+  TERM_PREVIEW?.saleWindowRewards ?? FTSO_V3_SALE_WINDOW_REWARDS_DEPLOYMENT;
 
 /**
  * Current lot. Tier addresses stay null until deploy — the page renders the
@@ -475,9 +611,32 @@ export const CURRENT_LOT: BondLotConfig = {
       blurb: "The largest position. Sold out.",
       imageCid: "bafybeidn5n7ltt5qbaka3rjrzw6g3udwmqtracvnncqvudh2uhcgg4wgei",
     },
-    ...STARSHIP2_TERM_TIERS.map(withTermPreview),
+    ...STARSHIP2_TERM_TIERS.map((tier) => withTermPreview(tier)),
+    ...FTSO_V3_TERM_TIERS.map((tier) => withTermPreview(tier)),
   ],
 };
+
+/**
+ * The sole source for visitor-facing tier lists. V3 turns on as one unit only
+ * after all three bonds, all three vaults, and its rewards contract are set.
+ */
+export function visitorBondTiers(
+  tiers: BondTier[],
+  saleWindowRewardsAddress: `0x${string}` | null | undefined =
+    SALE_WINDOW_REWARDS_ADDRESS,
+): Array<BondTier & { address: `0x${string}` }> {
+  const v3Tiers = tiers.filter((tier) => tier.series === "FTSO V3");
+  const v3Ready =
+    !!saleWindowRewardsAddress &&
+    v3Tiers.length === 3 &&
+    v3Tiers.every((tier) => !!tier.address && !!tier.vault);
+  return tiers.filter(
+    (tier): tier is BondTier & { address: `0x${string}` } =>
+      !!tier.address && (tier.series !== "FTSO V3" || v3Ready),
+  );
+}
+
+export const VISITOR_BOND_TIERS = visitorBondTiers(CURRENT_LOT.tiers);
 
 export type PaidBondTier = BondTier & {
   address: `0x${string}`;
@@ -485,7 +644,7 @@ export type PaidBondTier = BondTier & {
 };
 
 /** Share or term tiers that have both a collection and a payout contract. */
-export const PAID_TIERS: PaidBondTier[] = CURRENT_LOT.tiers.filter(
+export const PAID_TIERS: PaidBondTier[] = VISITOR_BOND_TIERS.filter(
   (tier): tier is PaidBondTier => !!tier.address && !!tier.distributor,
 );
 

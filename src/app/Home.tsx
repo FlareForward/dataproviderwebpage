@@ -13,13 +13,17 @@ import {
   HeartHandshake,
 } from "lucide-react";
 import { Card, CardContent } from "./components/Card";
-import { StakingBatchTimer, StarshipStrip } from "./components/StarshipStrip";
+import { StakingBatchTimer, StarshipStrip, useStarship3 } from "./components/StarshipStrip";
 import { useCharity } from "../hooks/useCharity";
 import { Button } from "./components/Button";
 import { useRewards } from "../hooks/useRewards";
 import { settledRate, fmtFlrCompact, fmtPct } from "../lib/rewards";
 import { LINKS } from "../lib/links";
 import { useBondApy } from "../hooks/useBondApy";
+import { VISITOR_BOND_TIERS } from "../lib/bondLot";
+import { FTSO_V3_GOAL_FLR } from "../lib/ftsoV3Copy";
+
+const HAS_FTSO_V3 = VISITOR_BOND_TIERS.some((tier) => tier.series === "FTSO V3");
 
 /**
  * / — the front door, built to sell. One job: a visitor who has never heard
@@ -117,6 +121,7 @@ export default function Home() {
                     termEnd={rewards.staking.active_end_unix}
                   />
                 )}
+              <Starship3Strip />
               <CharityStrip />
               <p className="mt-2 text-[11px] text-[#8FA0B8] text-center">
                 Sourced live from the Flare Systems Explorer and Flare RPC. Rates
@@ -196,7 +201,11 @@ export default function Home() {
               to="/nft"
               icon={<Flame size={18} />}
               title="FlareForward Bonds"
-              body="FTSO V1 bonds fund the validator self-bond; the FLR is not returned and every lot is closed today. FTSO V2 closed Nov 25, 2026: a 12 month bond, now bonded to the FlareForward validator, that pays rewards every two weeks and redeems at maturity. The next lot is announced here when it opens."
+              body={
+                HAS_FTSO_V3
+                  ? "FTSO V1 bonds fund the validator self-bond. FTSO V2 and V3 are 12 month bonds that earn bond rewards once staked to the validator and redeem at maturity. While the FTSO V3 sale is open, its FLR is delegated and earns delegation rewards for holders to claim."
+                  : "FTSO V1 bonds fund the validator self-bond; the FLR is not returned and every lot is closed today. FTSO V2 closed Nov 25, 2026: a 12 month bond, now bonded to the FlareForward validator, that pays rewards every two weeks and redeems at maturity. The next lot is announced here when it opens."
+              }
             />
             {/* The odd one out: the first three are ways to back us, this one
                 is where you go once you have. It keeps its slot in the row, but
@@ -358,6 +367,45 @@ function ValidatorTermNote({ endUnix }: { endUnix: number }) {
       Term ends <span className="font-medium text-[#FAFAFA]">{when}</span>
       <span className="block text-[11px]">{days === 1 ? "1 day" : `${days} days`} left</span>
     </>
+  );
+}
+
+function Starship3Strip() {
+  const series = useStarship3();
+  if (!series) return null;
+  const goal = Number(FTSO_V3_GOAL_FLR);
+  const latestClose = series.mintDeadline
+    ? new Date(series.mintDeadline * 1000).toLocaleDateString(undefined, {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      })
+    : null;
+
+  return (
+    <StarshipStrip
+      className="mt-3"
+      name="FTSO V3"
+      label="12 month bond"
+      badge={series.anyOpen ? { text: "Mint open", tone: "neutral" } : { text: "Closed", tone: "neutral" }}
+      barPct={goal > 0 ? (series.raised / goal) * 100 : 0}
+      barTone="pink"
+      left={`${goal.toLocaleString("en-US")} FLR raise goal`}
+      right={`${series.raised.toLocaleString("en-US", { maximumFractionDigits: 0 })} FLR raised`}
+      corner={
+        series.anyOpen && latestClose ? `Latest the sale can close: ${latestClose}` : undefined
+      }
+      note={
+        series.anyOpen
+          ? "Minted FLR is delegated to the FlareForward FTSO and earns delegation rewards for the holder to claim on the bonds page."
+          : "Once the lot closes and the bond is staked to the validator, it earns bond rewards instead."
+      }
+      link={{
+        to: "/nft",
+        text: series.anyOpen ? "Mint FTSO V3" : "FTSO V3 bonds",
+        showArrow: false,
+      }}
+    />
   );
 }
 

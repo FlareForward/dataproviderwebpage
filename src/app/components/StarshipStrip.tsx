@@ -3,7 +3,12 @@ import { Link } from "react-router";
 import { ArrowRight } from "lucide-react";
 import { useReadContracts } from "wagmi";
 import { formatEther } from "viem";
-import { CURRENT_LOT, isTermTier, termBondAbi } from "../../lib/bondLot";
+import {
+  VISITOR_BOND_TIERS,
+  isTermTier,
+  termBondAbi,
+  type BondTier,
+} from "../../lib/bondLot";
 import { TERM_CHAIN } from "../../lib/flare";
 import {
   ProgressBar,
@@ -36,7 +41,7 @@ export function StarshipStrip({
   barTone: "pink" | "green";
   left: ReactNode;
   right?: ReactNode;
-  link: { to: string; text: string };
+  link: { to: string; text: string; showArrow?: boolean };
   /** A milestone on the bar, e.g. the FTSO V2 launch amount: a tick plus a label under it. */
   mark?: { pct: number; label: string };
   /** A quiet fact in the top-right corner of the box, e.g. when the term ends. */
@@ -104,7 +109,7 @@ export function StarshipStrip({
             to={link.to}
             className="inline-flex items-center gap-1 rounded-lg border border-white/12 bg-white/5 px-2.5 py-1 text-xs font-medium text-[#FAFAFA] transition hover:bg-white/10"
           >
-            {link.text} <ArrowRight size={13} />
+            {link.text} {link.showArrow !== false && <ArrowRight size={13} />}
           </Link>
         </span>
       </div>
@@ -155,42 +160,62 @@ export function StakingBatchTimer() {
   );
 }
 
-const STARSHIP2_TIERS = CURRENT_LOT.tiers.filter(
-  (t): t is typeof t & { kind: "term"; address: `0x${string}` } => isTermTier(t) && !!t.address,
+const STARSHIP2_TIERS = VISITOR_BOND_TIERS.filter(
+  (t): t is typeof t & { kind: "term"; address: `0x${string}` } =>
+    isTermTier(t) && t.series === "FTSO V2",
 );
 
-/** Live FTSO V2 numbers, read from the three bond contracts. */
-export function useStarship2() {
+const STARSHIP3_TIERS = VISITOR_BOND_TIERS.filter(
+  (t): t is typeof t & { kind: "term"; address: `0x${string}` } =>
+    isTermTier(t) && t.series === "FTSO V3",
+);
+
+function useTermSeries(tiers: Array<BondTier & { kind: "term"; address: `0x${string}` }>) {
   const { data } = useReadContracts({
-    contracts: STARSHIP2_TIERS.flatMap((t) => [
+    contracts: tiers.flatMap((t) => [
       { address: t.address, abi: termBondAbi, functionName: "isMintOpen" as const, chainId: TERM_CHAIN.id },
       { address: t.address, abi: termBondAbi, functionName: "totalSupply" as const, chainId: TERM_CHAIN.id },
       { address: t.address, abi: termBondAbi, functionName: "maxSupply" as const, chainId: TERM_CHAIN.id },
       { address: t.address, abi: termBondAbi, functionName: "mintPrice" as const, chainId: TERM_CHAIN.id },
       { address: t.address, abi: termBondAbi, functionName: "bondExpiry" as const, chainId: TERM_CHAIN.id },
+      { address: t.address, abi: termBondAbi, functionName: "mintDeadline" as const, chainId: TERM_CHAIN.id },
     ]),
-    query: { enabled: STARSHIP2_TIERS.length > 0, refetchInterval: 60_000 },
+    query: { enabled: tiers.length > 0, refetchInterval: 60_000 },
   });
   let maturity: number | null = null;
+  let mintDeadline: number | null = null;
   let anyOpen = false;
   let raisedWei = 0n;
   let capWei = 0n;
-  for (let i = 0; data && i < STARSHIP2_TIERS.length; i++) {
-    const open = data[i * 5]?.result as boolean | undefined;
-    const sold = data[i * 5 + 1]?.result as bigint | undefined;
-    const max = data[i * 5 + 2]?.result as bigint | undefined;
-    const price = data[i * 5 + 3]?.result as bigint | undefined;
-    const exp = data[i * 5 + 4]?.result as bigint | undefined;
+  for (let i = 0; data && i < tiers.length; i++) {
+    const open = data[i * 6]?.result as boolean | undefined;
+    const sold = data[i * 6 + 1]?.result as bigint | undefined;
+    const max = data[i * 6 + 2]?.result as bigint | undefined;
+    const price = data[i * 6 + 3]?.result as bigint | undefined;
+    const exp = data[i * 6 + 4]?.result as bigint | undefined;
+    const deadline = data[i * 6 + 5]?.result as bigint | undefined;
     if (open) anyOpen = true;
     if (sold != null && price != null) raisedWei += sold * price;
     if (max != null && price != null) capWei += max * price;
     if (exp && exp > 0n) maturity = Number(exp);
+    if (deadline && deadline > 0n) mintDeadline = Number(deadline);
   }
-  if (STARSHIP2_TIERS.length === 0 || !data) return null;
+  if (tiers.length === 0 || !data) return null;
   return {
     anyOpen,
     raised: Number(formatEther(raisedWei)),
     cap: Number(formatEther(capWei)),
     maturity,
+    mintDeadline,
   };
+}
+
+/** Live FTSO V2 numbers, read from the three bond contracts. */
+export function useStarship2() {
+  return useTermSeries(STARSHIP2_TIERS);
+}
+
+/** Live FTSO V3 numbers. With null addresses this makes no network reads. */
+export function useStarship3() {
+  return useTermSeries(STARSHIP3_TIERS);
 }

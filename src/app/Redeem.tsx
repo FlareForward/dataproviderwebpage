@@ -15,7 +15,7 @@ import { ConnectWallet } from "./components/ConnectWallet";
 import {
   ADDRESS_RE,
   bondVaultAbi,
-  CURRENT_LOT,
+  VISITOR_BOND_TIERS,
   IPFS_GATEWAY,
   isTermTier,
   termBondAbi,
@@ -31,9 +31,15 @@ const MAX_ENUMERATE = 100;
 type LiveTermTier = BondTier & { kind: "term"; address: `0x${string}` };
 type BondRecord = { tier: LiveTermTier; tokenId: bigint };
 
-const LIVE_TERM_TIERS = CURRENT_LOT.tiers.filter(
+const LIVE_TERM_TIERS = VISITOR_BOND_TIERS.filter(
   (tier): tier is LiveTermTier => isTermTier(tier) && !!tier.address,
 );
+const HAS_FTSO_V3 = LIVE_TERM_TIERS.some((tier) => tier.series === "FTSO V3");
+const TERM_SERIES_NAME = HAS_FTSO_V3 ? "FTSO V2 and V3" : "FTSO V2";
+const TERM_HEADING_ID = HAS_FTSO_V3 ? "your-term-bonds" : "your-starship2-bonds";
+const DISPLAY_REDEMPTION_STEPS = HAS_FTSO_V3
+  ? REDEMPTION_STEPS.map((step) => step.replace("FTSO V2", "FTSO V2 and V3"))
+  : REDEMPTION_STEPS;
 
 function fmtFlr(wei: bigint | null | undefined): string {
   if (wei == null) return "-";
@@ -318,7 +324,7 @@ export default function Redeem() {
         </Link>
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <Gem size={24} className="text-[#E85A95]" />
-          <h1 className="text-2xl font-bold tracking-tight">FTSO V2 redemption</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{TERM_SERIES_NAME} redemption</h1>
           {TERM_PREVIEW && (
             <span className="rounded-full border border-sky-300/40 bg-sky-300/10 px-2.5 py-0.5 text-[10px] font-medium text-sky-200">
               TESTNET PREVIEW
@@ -332,7 +338,7 @@ export default function Redeem() {
           How redemption works
         </h2>
         <ol className="glass-panel mt-4 space-y-3 p-5 text-sm leading-relaxed text-[#8FA0B8]">
-          {REDEMPTION_STEPS.map((step, index) => (
+          {DISPLAY_REDEMPTION_STEPS.map((step, index) => (
             <li key={step} className="flex gap-3">
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#EE1A58]/15 text-xs font-bold text-[#E85A95]">
                 {index + 1}
@@ -356,19 +362,19 @@ export default function Redeem() {
         </div>
       </section>
 
-      <section className="mt-10 max-w-5xl" aria-labelledby="your-starship2-bonds">
-        <h2 id="your-starship2-bonds" className="text-xl font-semibold">
-          Your FTSO V2 bonds
+      <section className="mt-10 max-w-5xl" aria-labelledby={TERM_HEADING_ID}>
+        <h2 id={TERM_HEADING_ID} className="text-xl font-semibold">
+          Your {TERM_SERIES_NAME} bonds
         </h2>
 
         {LIVE_TERM_TIERS.length === 0 ? (
           <div className="glass-panel mt-4 p-6 text-sm text-[#8FA0B8]">
-            FTSO V2 bonds are not on sale yet.
+            {TERM_SERIES_NAME} bonds are not on sale yet.
           </div>
         ) : !isConnected ? (
           <div className="glass-panel mt-4 p-5">
             <p className="mb-4 text-sm leading-relaxed text-[#8FA0B8]">
-              Connect your wallet to see your FTSO V2 bonds and redeem after maturity.
+              Connect your wallet to see your {TERM_SERIES_NAME} bonds and redeem after maturity.
             </p>
             <ConnectWallet />
           </div>
@@ -381,7 +387,7 @@ export default function Redeem() {
                   Your wallet is on another network
                 </p>
                 <p className="mt-2 text-sm leading-relaxed text-[#FAFAFA]/90">
-                  Switch to {TERM_CHAIN.name} before redeeming a FTSO V2 bond.
+                  Switch to {TERM_CHAIN.name} before redeeming a {TERM_SERIES_NAME} bond.
                 </p>
                 <Button className="mt-3" onClick={onSwitch} disabled={switching}>
                   {switching ? (
@@ -416,11 +422,11 @@ export default function Redeem() {
             {loading ? (
               <div className="glass-panel mt-4 flex items-center gap-2 p-6 text-sm text-[#8FA0B8]">
                 <Loader2 size={15} className="animate-spin" />
-                Reading your FTSO V2 bonds.
+                Reading your {TERM_SERIES_NAME} bonds.
               </div>
             ) : held.length === 0 ? (
               <div className="glass-panel mt-4 p-6 text-sm text-[#8FA0B8]">
-                This wallet holds no FTSO V2 bonds.
+                This wallet holds no {TERM_SERIES_NAME} bonds.
               </div>
             ) : (
               <div className="mt-4 space-y-4">

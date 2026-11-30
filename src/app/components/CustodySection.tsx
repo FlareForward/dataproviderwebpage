@@ -1,5 +1,11 @@
 import { ShieldCheck } from "lucide-react";
-import { CUSTODY, CURRENT_LOT, isShareTier } from "../../lib/bondLot";
+import {
+  CUSTODY,
+  SALE_WINDOW_REWARDS_ADDRESS,
+  VISITOR_BOND_TIERS,
+  isShareTier,
+  isTermTier,
+} from "../../lib/bondLot";
 import { EXPLORER_URL } from "../../lib/flare";
 
 /**
@@ -16,7 +22,9 @@ export function CustodySection() {
   const safe = CUSTODY.bondTreasurySafe;
   const addr = (a: string) => `${EXPLORER_URL}/address/${a}`;
   const link = "break-all text-[#E85A95] hover:underline";
-  const deployedDistributors = CURRENT_LOT.tiers.filter((t) => isShareTier(t) && t.distributor);
+  const deployedDistributors = VISITOR_BOND_TIERS.filter((t) => isShareTier(t) && t.distributor);
+  const termTiers = VISITOR_BOND_TIERS.filter(isTermTier);
+  const hasV3 = termTiers.some((tier) => tier.series === "FTSO V3");
 
   return (
     <section id="custody" className="scroll-mt-6">
@@ -150,6 +158,38 @@ export function CustodySection() {
               public lots, and the owner is the 2-of-3 Safe.
               </li>
             </ul>
+
+            {hasV3 && (
+              <>
+                <h3 className="pt-2 font-semibold text-[#FAFAFA]">Term bond contracts</h3>
+                <ul className="space-y-2 pl-1">
+                  {termTiers.map((tier) => (
+                    <li key={tier.key}>
+                      • <strong className="text-[#FAFAFA]">{tier.name}.</strong>{" "}
+                      <a href={addr(tier.address)} target="_blank" rel="noopener noreferrer" className={link}>
+                        bond
+                      </a>
+                      {tier.vault && (
+                        <>
+                          {" "}<span aria-hidden="true">·</span>{" "}
+                          <a href={addr(tier.vault)} target="_blank" rel="noopener noreferrer" className={link}>
+                            vault
+                          </a>
+                        </>
+                      )}
+                    </li>
+                  ))}
+                  {SALE_WINDOW_REWARDS_ADDRESS && (
+                    <li>
+                      • <strong className="text-[#FAFAFA]">FTSO V3 sale-window rewards.</strong>{" "}
+                      <a href={addr(SALE_WINDOW_REWARDS_ADDRESS)} target="_blank" rel="noopener noreferrer" className={link}>
+                        contract
+                      </a>
+                    </li>
+                  )}
+                </ul>
+              </>
+            )}
 
             <h3 className="pt-2 font-semibold text-[#FAFAFA]">How it got here</h3>
             <p>
