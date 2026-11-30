@@ -298,24 +298,12 @@ export function MintTermLot({ tier }: { tier: BondTier }) {
               </p>
             )}
 
+            {/* The goal, 24-hour launch and delegation wording is said ONCE, in the lot
+                header on the bonds page. A card carries only the launch notice (when
+                one is set) so three cards do not repeat five paragraphs each. */}
             {isFtso2 && saleClosed !== true && (
-              <div className="mt-4 space-y-2 text-sm leading-relaxed text-[#FAFAFA]/90">
-                <p>{FTSO2_GOAL_COPY}</p>
-                <p>{FTSO2_GOAL_WINDOW_COPY}</p>
+              <div className="mt-3 text-sm leading-relaxed text-[#FAFAFA]/90">
                 <Ftso2LaunchNotice saleClosed={false} />
-                {mintDeadline != null && mintDeadline > 0n && (
-                  <p className="text-xs text-[#8FA0B8]">
-                    Latest the sale can close: {fmtDate(mintDeadline)}.
-                  </p>
-                )}
-              </div>
-            )}
-
-            {isFtso2 && (
-              <div className="mt-4 space-y-2 text-sm leading-relaxed text-[#FAFAFA]/90">
-                <p>{FTSO2_DELEGATION_COPY}</p>
-                <p>{FTSO2_BOND_REWARDS_COPY}</p>
-                <p>{FTSO2_SNAPSHOT_COPY}</p>
               </div>
             )}
 

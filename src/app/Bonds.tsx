@@ -37,8 +37,11 @@ export default function Bonds() {
   const saleWindow = useSaleWindowRewards(viewedAddress);
   const bondApy = useBondApy();
   const lifetimeWei = useMemo(
-    () => claims.perTier.reduce((total, tier) => total + tier.lifetimeWei, 0n),
-    [claims.perTier],
+    // "Claimed plus currently claimable": sale-window rewards waiting to be claimed count too,
+    // so this figure never reads below the "Ready to claim" line beside it.
+    () =>
+      claims.perTier.reduce((total, tier) => total + tier.lifetimeWei, 0n) + saleWindow.claimableWei,
+    [claims.perTier, saleWindow.claimableWei],
   );
   const busy =
     claims.phase === "processing" ||
