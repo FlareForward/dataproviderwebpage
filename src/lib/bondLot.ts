@@ -374,6 +374,7 @@ const STARSHIP2_TERM_TIERS: BondTier[] = [
     // verified state, not typed.
     address: "0xe32F7E02475a100C0C22Da26A47b16cb904a770b",
     vault: "0xE4c96479529975a452EDa8e724a8F8DaAA15AeF8",
+    distributor: "0x432ebe4Bb53a6f606EA6Ef23d768e449598EcECe",
     blurb: "A 12 month term bond for the first FTSO V2 tier.",
     imageCid: STARSHIP2_ART_CID["s2-10k"],
     terms: { priceFlr: 10_000, supply: 250, termMonths: 12 },
@@ -388,6 +389,7 @@ const STARSHIP2_TERM_TIERS: BondTier[] = [
     // verified state, not typed.
     address: "0x3878b78AfbA836634d76B2905b38d856C07c07ba",
     vault: "0x53ED4c1Db2e66FB1D21b0581f8ddEB880f37bc6A",
+    distributor: "0x511F01C8E602b36CAD2C4765e20B97B767FD2214",
     blurb: "A 12 month term bond for the middle FTSO V2 tier.",
     imageCid: STARSHIP2_ART_CID["s2-50k"],
     terms: { priceFlr: 50_000, supply: 50, termMonths: 12 },
@@ -402,6 +404,7 @@ const STARSHIP2_TERM_TIERS: BondTier[] = [
     // verified state, not typed.
     address: "0x378564Fb9c045E3D7F2AF7440708c95C46F3e738",
     vault: "0xD4b275C1FBE7f45c949B36ad77e4e2F798Eaa409",
+    distributor: "0x88f0090D2903Ad7009E6a191F1aE9d8a51d6831F",
     blurb: "A 12 month term bond for the largest FTSO V2 tier.",
     imageCid: STARSHIP2_ART_CID["s2-100k"],
     terms: { priceFlr: 100_000, supply: 50, termMonths: 12 },
@@ -475,6 +478,16 @@ export const CURRENT_LOT: BondLotConfig = {
     ...STARSHIP2_TERM_TIERS.map(withTermPreview),
   ],
 };
+
+export type PaidBondTier = BondTier & {
+  address: `0x${string}`;
+  distributor: `0x${string}`;
+};
+
+/** Share or term tiers that have both a collection and a payout contract. */
+export const PAID_TIERS: PaidBondTier[] = CURRENT_LOT.tiers.filter(
+  (tier): tier is PaidBondTier => !!tier.address && !!tier.distributor,
+);
 
 /**
  * Preview override: `?lot=0x...` renders the storefront against any deployed

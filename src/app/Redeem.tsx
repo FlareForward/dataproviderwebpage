@@ -341,6 +341,10 @@ export default function Redeem() {
             </li>
           ))}
         </ol>
+        <p className="mt-3 text-sm leading-relaxed text-[#FAFAFA]/90">
+          Claim your rewards before you redeem, because rewards not claimed before the bond is
+          burned cannot be claimed afterward.
+        </p>
 
         <div className="glass-panel mt-4 p-5">
           <h3 className="font-semibold text-[#FAFAFA]">What you should know</h3>

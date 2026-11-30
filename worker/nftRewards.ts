@@ -16,6 +16,8 @@
  * lastClaimed reads, batched ~200 calls per RPC request).
  */
 
+import { CURRENT_LOT, isTermTier } from "../src/lib/bondLot.js";
+
 const RPC = "https://flare-api.flare.network/ext/C/rpc";
 const BLOCKSCOUT = "https://flare-explorer.flare.network/api";
 
@@ -28,6 +30,8 @@ const SEL = {
   precision: "0xaaf5eb68", // PRECISION()
   erc721BalanceOf: "0x70a08231", // balanceOf(address)
   erc721TokenOfOwnerByIndex: "0x2f745c59", // tokenOfOwnerByIndex(address,uint256)
+  bondFirstTokenId: "0x93413fb3", // bondFirstTokenId()
+  bondLastTokenId: "0xafbf924f", // bondLastTokenId()
 } as const;
 
 const NATIVE = "0x0000000000000000000000000000000000000000";
@@ -38,6 +42,12 @@ const TOKEN_LABELS: Record<string, string> = {
   [NATIVE]: "FLR",
   [WFLR]: "WFLR",
 };
+const TERM_BOND_ADDRESSES = new Set(
+  CURRENT_LOT.tiers
+    .filter(isTermTier)
+    .map((tier) => tier.address?.toLowerCase())
+    .filter((address): address is string => !!address),
+);
 
 /**
  * Lot registry. A lot appears on the public board by being added here with
@@ -82,6 +92,24 @@ export const LOTS: Lot[] = [
     slug: "lot3",
     name: "Lot 3 (1,000,000 FLR)",
     distributor: "0x86F3fE537B30257Bd9ad4f4D30300DF66DFdE22B",
+    live: true,
+  },
+  {
+    slug: "s2-10k",
+    name: "FTSO V2 · 10,000 FLR",
+    distributor: "0x432ebe4Bb53a6f606EA6Ef23d768e449598EcECe",
+    live: true,
+  },
+  {
+    slug: "s2-50k",
+    name: "FTSO V2 · 50,000 FLR",
+    distributor: "0x511F01C8E602b36CAD2C4765e20B97B767FD2214",
+    live: true,
+  },
+  {
+    slug: "s2-100k",
+    name: "FTSO V2 · 100,000 FLR",
+    distributor: "0x88f0090D2903Ad7009E6a191F1aE9d8a51d6831F",
     live: true,
   },
 ];
@@ -158,6 +186,25 @@ function weiToDecimal(wei: bigint, decimals = 4): string {
     .padStart(18, "0")
     .slice(0, decimals);
   return `${neg ? "-" : ""}${whole}${decimals > 0 ? "." + frac : ""}`;
+}
+
+async function boardTokenIds(collection: string, supply: number): Promise<number[]> {
+  if (supply <= 0) return [];
+  if (!TERM_BOND_ADDRESSES.has(collection.toLowerCase())) {
+    return Array.from({ length: supply }, (_, index) => index + 1);
+  }
+
+  const [firstRaw, lastRaw] = await ethCallBatch([
+    { to: collection, data: SEL.bondFirstTokenId },
+    { to: collection, data: SEL.bondLastTokenId },
+  ]);
+  const first = Number(BigInt(firstRaw));
+  const last = Number(BigInt(lastRaw));
+  const mintedLast = first + supply - 1;
+  if (!Number.isSafeInteger(first) || !Number.isSafeInteger(last) || mintedLast > last) {
+    throw new Error("Invalid term bond token range");
+  }
+  return Array.from({ length: supply }, (_, index) => first + index);
 }
 
 interface BoardRowJson {
@@ -396,6 +443,7 @@ async function fetchBoard(lot: {
   const collection = "0x" + collectionRaw.slice(-40);
   const precision = BigInt(precisionRaw);
   const paymentTokens = decodeAddressArray(tokensRaw);
+  const tokenIds = await boardTokenIds(collection, supply);
 
   const cumRaw = await ethCallBatch(
     paymentTokens.map((t) => ({
@@ -406,7 +454,7 @@ async function fetchBoard(lot: {
   const cum = paymentTokens.map((_, i) => BigInt(cumRaw[i]));
 
   const lastCalls: RpcCall[] = [];
-  for (let id = 1; id <= supply; id++) {
+  for (const id of tokenIds) {
     for (const t of paymentTokens) {
       lastCalls.push({
         to: d,
@@ -418,12 +466,12 @@ async function fetchBoard(lot: {
 
   const rows: BoardRowJson[] = [];
   let unclaimedTotal = 0n;
-  for (let id = 1; id <= supply; id++) {
+  tokenIds.forEach((id, tokenIndex) => {
     const claimable: Record<string, string> = {};
     let total = 0n;
     let hasClaimed = false;
     paymentTokens.forEach((t, ti) => {
-      const last = BigInt(lastRaw[(id - 1) * paymentTokens.length + ti]);
+      const last = BigInt(lastRaw[tokenIndex * paymentTokens.length + ti]);
       const wei = precision > 0n ? (cum[ti] - last) / precision : 0n;
       if (last > 0n) hasClaimed = true;
       claimable[TOKEN_LABELS[t] ?? t] = weiToDecimal(wei);
@@ -436,7 +484,7 @@ async function fetchBoard(lot: {
       total: weiToDecimal(total),
       has_claimed: hasClaimed,
     });
-  }
+  });
   // Biggest unclaimed balances first; stable by id.
   rows.sort((a, b) => Number(b.total) - Number(a.total) || a.id - b.id);
 
