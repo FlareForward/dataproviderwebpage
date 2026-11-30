@@ -525,8 +525,8 @@ export default function NftRewards() {
         </div>
         <p className="mt-3 text-lg leading-relaxed text-[#FAFAFA]/90">
           FTSO V1 bonds are perpetual shares of holder distributions. FTSO V2 bonds are bonded to
-          the FlareForward validator and rewards are released every two weeks, claimable on the
-          bonds page.
+          the FlareForward validator, pay rewards every two weeks that you claim on the bonds
+          page, and redeem through their tier vault after their 12 month term.
         </p>
       </div>
 
