@@ -37,11 +37,14 @@ const PREVIEW = JSON.stringify({
   saleWindowRewards: "0x0000000000000000000000000000000000000041",
 });
 
-test("FTSO 2 stays out of every public list while launch addresses are null", () => {
+test("FTSO 2 is public with its mainnet addresses, and stays out of the paid lists until a distributor is wired", () => {
+  const live = VISITOR_BOND_TIERS.filter((tier) => tier.series === "FTSO 2");
   assert.deepEqual(
-    VISITOR_BOND_TIERS.filter((tier) => tier.series === "FTSO 2"),
-    [],
+    live.map((tier) => tier.key),
+    ["f2-10k", "f2-50k", "f2-100k"],
   );
+  assert.ok(live.every((tier) => tier.address && tier.vault));
+  // Jon's distributor is wired only after a tier's sale closes (rule of Oct 27 2026).
   assert.deepEqual(
     PAID_TIERS.filter((tier) => tier.series === "FTSO 2"),
     [],

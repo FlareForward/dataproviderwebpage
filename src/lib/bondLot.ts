@@ -508,8 +508,8 @@ export const FTSO2_TERM_TIERS: BondTier[] = [
     series: "FTSO 2",
     kind: "term",
     name: "FTSO 2 · 10,000 FLR",
-    address: null,
-    vault: null,
+    address: "0xA48792fca1890AB59Dd69c2385E5db263749bAc7",
+    vault: "0x16524CCe72d0796E5Ec44dE31e289741146BE44F",
     distributor: null,
     blurb: "A 12 month bond funding the FTSO 2 validator.",
     imageCid: STARSHIP2_ART_CID["s2-10k"],
@@ -520,8 +520,8 @@ export const FTSO2_TERM_TIERS: BondTier[] = [
     series: "FTSO 2",
     kind: "term",
     name: "FTSO 2 · 50,000 FLR",
-    address: null,
-    vault: null,
+    address: "0x25C33AD139204176AE1C725a75c6017A74829866",
+    vault: "0xf7b306690bAAffe335Ca4D47F5Bb1b98b6ff6a24",
     distributor: null,
     blurb: "A 12 month bond funding the FTSO 2 validator.",
     imageCid: STARSHIP2_ART_CID["s2-50k"],
@@ -532,8 +532,8 @@ export const FTSO2_TERM_TIERS: BondTier[] = [
     series: "FTSO 2",
     kind: "term",
     name: "FTSO 2 · 100,000 FLR",
-    address: null,
-    vault: null,
+    address: "0xdD6CD5a431a358C5bB4db39d4322dEb9D5641606",
+    vault: "0x6C671bA305785e01eab64DF24942fe0a6A0D60A1",
     distributor: null,
     blurb: "A 12 month bond funding the FTSO 2 validator.",
     imageCid: STARSHIP2_ART_CID["s2-100k"],
@@ -542,7 +542,8 @@ export const FTSO2_TERM_TIERS: BondTier[] = [
 ];
 
 /** Launch-day address. TERM_PREVIEW may override it only in local development. */
-const FTSO2_SALE_WINDOW_REWARDS_DEPLOYMENT: `0x${string}` | null = null;
+const FTSO2_SALE_WINDOW_REWARDS_DEPLOYMENT: `0x${string}` | null =
+  "0x9aA684162822D90aeBba8177835F59DC0B9DA580";
 
 export const FTSO2_SALE_WINDOW_REWARDS_ADDRESS: `0x${string}` | null =
   TERM_PREVIEW?.saleWindowRewards ?? FTSO2_SALE_WINDOW_REWARDS_DEPLOYMENT;
