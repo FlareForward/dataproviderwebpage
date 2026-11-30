@@ -160,6 +160,7 @@ function useTierStatuses(tiers: BondTier[]) {
 function useTermSeries(termTiers: BondTier[]): {
   selling: boolean | null;
   raisedWei: bigint | null;
+  sold: bigint | null;
   saleClosed: boolean;
   mintDeadline: number | null;
 } {
@@ -187,15 +188,16 @@ function useTermSeries(termTiers: BondTier[]): {
   });
 
   if (contracts.length === 0) {
-    return { selling: false, raisedWei: 0n, saleClosed: false, mintDeadline: null };
+    return { selling: false, raisedWei: 0n, sold: 0n, saleClosed: false, mintDeadline: null };
   }
   if (isLoading || !data) {
-    return { selling: null, raisedWei: null, saleClosed: false, mintDeadline: null };
+    return { selling: null, raisedWei: null, sold: null, saleClosed: false, mintDeadline: null };
   }
   let selling = false;
   let allSalesClosed = true;
   let mintDeadline: number | null = null;
   let raisedWei: bigint | null = 0n;
+  let soldTotal: bigint | null = 0n;
   for (let i = 0; i < data.length; i += 6) {
     const maxSupply = data[i]?.result as bigint | undefined;
     const sold = data[i + 1]?.result as bigint | undefined;
@@ -208,8 +210,9 @@ function useTermSeries(termTiers: BondTier[]): {
     const deadline = data[i + 5]?.result as bigint | undefined;
     if (deadline && deadline > 0n) mintDeadline = Number(deadline);
     raisedWei = raisedWei != null && sold != null && price != null ? raisedWei + sold * price : null;
+    soldTotal = soldTotal != null && sold != null ? soldTotal + sold : null;
   }
-  return { selling, raisedWei, saleClosed: allSalesClosed, mintDeadline };
+  return { selling, raisedWei, sold: soldTotal, saleClosed: allSalesClosed, mintDeadline };
 }
 
 /**
@@ -381,22 +384,16 @@ function SeriesState({ open, rose = false }: { open: boolean | null; rose?: bool
   );
 }
 
-function TermSeriesSection({
-  series,
-  tiers,
-}: {
-  series: "FTSO 1 · 12 month bonds" | "FTSO 2";
-  tiers: BondTier[];
-}) {
+/** The FTSO 2 series bar: the open lot, with its raise bar and launch notice. */
+function Ftso2Section({ tiers }: { tiers: BondTier[] }) {
   const [choice, setChoice] = useState<boolean | null>(null);
   const { selling, raisedWei, saleClosed, mintDeadline } = useTermSeries(tiers);
   const open = choice ?? selling === true;
-  const titleId = series === "FTSO 2" ? "ftso2-title" : "first-term-lot-title";
 
   if (tiers.length === 0) return null;
 
   return (
-    <section className="mt-10" aria-labelledby={titleId}>
+    <section className="mt-10" aria-labelledby="ftso2-title">
       <button
         type="button"
         onClick={() => setChoice(!open)}
@@ -406,8 +403,8 @@ function TermSeriesSection({
         <span className="flex items-center gap-3">
           <span>
             <span className="flex flex-wrap items-center gap-2.5">
-              <span id={titleId} className="text-xl font-semibold">{series}</span>
-              <SeriesState open={selling} rose={series === "FTSO 2"} />
+              <span id="ftso2-title" className="text-xl font-semibold">FTSO 2</span>
+              <SeriesState open={selling} rose />
             </span>
             <span className="mt-0.5 block text-sm text-[#8FA0B8]">
               {tiers.length} {tiers.length === 1 ? "tier" : "tiers"}
@@ -420,15 +417,11 @@ function TermSeriesSection({
           )}
         </span>
         <div className="order-3 w-full sm:order-none sm:ml-auto sm:w-[min(420px,42%)] sm:min-w-[280px]">
-          {series === "FTSO 2" ? (
-            <Ftso2RaiseProgress
-              raisedWei={raisedWei}
-              saleClosed={saleClosed}
-              mintDeadline={mintDeadline}
-            />
-          ) : (
-            <RaiseProgress raisedWei={raisedWei} closed={selling === false} />
-          )}
+          <Ftso2RaiseProgress
+            raisedWei={raisedWei}
+            saleClosed={saleClosed}
+            mintDeadline={mintDeadline}
+          />
         </div>
         <ChevronDown
           className={`order-2 transition-transform motion-reduce:transition-none sm:order-none ${open ? "rotate-180" : ""}`}
@@ -437,23 +430,14 @@ function TermSeriesSection({
       </button>
       {open && (
         <div className="mt-3">
-          {series === "FTSO 2" ? (
-            <div className="max-w-3xl space-y-2 text-sm leading-relaxed text-[#8FA0B8]">
-              <p>{FTSO2_DELEGATION_COPY}</p>
-              <p>{FTSO2_BOND_REWARDS_COPY}</p>
-              <p>{FTSO2_SNAPSHOT_COPY}</p>
-              <Link to="/nft/redeem" className="inline-block font-medium text-[#E85A95] hover:underline">
-                How redemption works
-              </Link>
-            </div>
-          ) : (
-            <p className="max-w-3xl text-sm leading-relaxed text-[#8FA0B8]">
-              {STARSHIP2_INTRO}{" "}
-              <Link to="/nft/redeem" className="font-medium text-[#E85A95] hover:underline">
-                How redemption works
-              </Link>
-            </p>
-          )}
+          <div className="max-w-3xl space-y-2 text-sm leading-relaxed text-[#8FA0B8]">
+            <p>{FTSO2_DELEGATION_COPY}</p>
+            <p>{FTSO2_BOND_REWARDS_COPY}</p>
+            <p>{FTSO2_SNAPSHOT_COPY}</p>
+            <Link to="/nft/redeem" className="inline-block font-medium text-[#E85A95] hover:underline">
+              How redemption works
+            </Link>
+          </div>
           <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {tiers.map((tier) => (
               <MintTermLot key={tier.key} tier={tier} />
@@ -462,6 +446,54 @@ function TermSeriesSection({
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * The FTSO 1 12 month bonds, shown INSIDE the FTSO 1 card (operator 2026-11-30:
+ * one FTSO 1 card with one total; the parts stay one click away for anyone
+ * tracking them). Its own raised figure and tier cards are unchanged.
+ */
+function Ftso1TermBlock({
+  tiers,
+  selling,
+  raisedWei,
+}: {
+  tiers: BondTier[];
+  selling: boolean | null;
+  raisedWei: bigint | null;
+}) {
+  if (tiers.length === 0) return null;
+  return (
+    <div className="glass-panel mt-3 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <span>
+          <span className="flex flex-wrap items-center gap-2.5">
+            <span id="first-term-lot-title" className="text-lg font-semibold">
+              FTSO 1 · 12 month bonds
+            </span>
+            <SeriesState open={selling} />
+          </span>
+          <span className="mt-0.5 block text-sm text-[#8FA0B8]">
+            {tiers.length} {tiers.length === 1 ? "tier" : "tiers"}
+          </span>
+        </span>
+        <div className="w-full sm:ml-auto sm:w-[min(420px,42%)] sm:min-w-[280px]">
+          <RaiseProgress raisedWei={raisedWei} closed={selling === false} />
+        </div>
+      </div>
+      <p className="mt-3 max-w-3xl text-sm leading-relaxed text-[#8FA0B8]">
+        {STARSHIP2_INTRO}{" "}
+        <Link to="/nft/redeem" className="font-medium text-[#E85A95] hover:underline">
+          How redemption works
+        </Link>
+      </p>
+      <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {tiers.map((tier) => (
+          <MintTermLot key={tier.key} tier={tier} />
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -518,13 +550,21 @@ function Lots({
   const openTiers = shareTiers.filter((t) => t.address && isOpen(statusFor(t)));
   const closedTiers = shareTiers.filter((t) => t.address && !isOpen(statusFor(t)));
   const anyOpen = openTiers.length > 0;
-  const v1BondCount = statuses.reduce((total, status) => total + (status.sold ?? 0n), 0n);
-  const v1Selling = statusLoading ? null : anyOpen;
+  const shareBondCount = statuses.reduce((total, status) => total + (status.sold ?? 0n), 0n);
+  const shareSelling = statusLoading ? null : anyOpen;
   // FLR raised = bonds sold x mint price per lot, read from each contract.
   // Null until every lot is read, so a partial sum never shows.
-  const v1RaisedWei = statuses.every((st) => st.sold != null && st.price != null)
+  const shareRaisedWei = statuses.every((st) => st.sold != null && st.price != null)
     ? statuses.reduce((total, st) => total + st.sold! * st.price!, 0n)
     : null;
+  // The 12 month bonds fund the same validator, so the FTSO 1 card carries one total:
+  // share lots plus term tiers (operator 2026-11-30). Each part keeps its own figures inside.
+  const term = useTermSeries(ftso1TermTiers);
+  const v1Selling =
+    shareSelling == null || term.selling == null ? null : shareSelling || term.selling;
+  const v1BondCount = term.sold == null ? null : shareBondCount + term.sold;
+  const v1RaisedWei =
+    shareRaisedWei == null || term.raisedWei == null ? null : shareRaisedWei + term.raisedWei;
   const v1Open = v1Choice ?? v1Selling === true;
 
   return (
@@ -542,7 +582,7 @@ function Lots({
               <SeriesState open={v1Selling} />
             </span>
             <span className="mt-0.5 block text-sm text-[#8FA0B8]">
-              {statusLoading ? "Reading bonds" : `${fmtCount(v1BondCount)} bonds`}
+              {statusLoading || v1BondCount == null ? "Reading bonds" : `${fmtCount(v1BondCount)} bonds`}
             </span>
           </span>
           {v1RaisedWei != null && (
@@ -609,12 +649,12 @@ function Lots({
                 })}
               </ul>
             )}
+            <Ftso1TermBlock tiers={ftso1TermTiers} selling={term.selling} raisedWei={term.raisedWei} />
           </div>
         )}
       </section>
 
-      <TermSeriesSection series="FTSO 1 · 12 month bonds" tiers={ftso1TermTiers} />
-      <TermSeriesSection series="FTSO 2" tiers={ftso2Tiers} />
+      <Ftso2Section tiers={ftso2Tiers} />
     </>
   );
 }
