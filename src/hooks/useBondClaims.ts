@@ -5,22 +5,18 @@ import { toast } from "sonner";
 import { chain } from "../lib/flare";
 import {
   bondLotAbi,
-  CURRENT_LOT,
   distributorAbi,
-  isShareTier,
+  PAID_TIERS,
   WFLR_ADDRESS,
-  type BondTier,
+  type PaidBondTier,
 } from "../lib/bondLot";
 
 /** balanceOf, cumulative, PRECISION, distributor WFLR, lastKnownBalance. */
 const READS_PER_TIER = 5;
 
-type PaidTier = BondTier & { address: `0x${string}`; distributor: `0x${string}` };
+type PaidTier = PaidBondTier;
 
-/** Tiers that have a payout contract. An open lot has none and stays out. */
-export const PAID_TIERS: PaidTier[] = CURRENT_LOT.tiers.filter(
-  (t): t is PaidTier => isShareTier(t) && !!t.address && !!t.distributor,
-);
+export { PAID_TIERS };
 
 export type ClaimPhase = "idle" | "processing" | "claiming" | "claimed" | "failed";
 

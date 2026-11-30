@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { CURRENT_LOT, tierKind } from "../src/lib/bondLot.js";
+import { CURRENT_LOT, PAID_TIERS, tierKind } from "../src/lib/bondLot.js";
 
 const EXPLORER_BASE =
   "https://flare-systems-explorer-backend.flare.network/api/v0";
@@ -133,6 +133,49 @@ function tierKeyFor(address: string): string {
   if (!tier) throw new Error(`Unexpected tier address ${address}`);
   return tier.key;
 }
+
+test("paid bond tiers include all V1 and V2 distributors", () => {
+  assert.deepEqual(
+    PAID_TIERS.map(({ key, address, distributor }) => ({ key, address, distributor })),
+    [
+      {
+        key: "tier-a",
+        address: "0x697e2ece036253afb08ee35cb1bcb83fec361736",
+        distributor: "0x283CB0179c827d87f15927540098e5815697d21a",
+      },
+      {
+        key: "tier-b",
+        address: "0xbfa14e5949eae2180af20bb30511d9023c67daf9",
+        distributor: "0x43EFE3eC5084762f8ba0DDC6478a8C6b27810811",
+      },
+      {
+        key: "lot2-10k",
+        address: "0xd7b8d7f436b4b30b94a12457615f872dc4d5895a",
+        distributor: "0xA7a2E4563bd19C3b987236D401174B3D87834712",
+      },
+      {
+        key: "lot3-1m",
+        address: "0xf963b3d02d5b17f87a2caac6f6a388841cd58da6",
+        distributor: "0x86F3fE537B30257Bd9ad4f4D30300DF66DFdE22B",
+      },
+      {
+        key: "s2-10k",
+        address: "0xe32F7E02475a100C0C22Da26A47b16cb904a770b",
+        distributor: "0x432ebe4Bb53a6f606EA6Ef23d768e449598EcECe",
+      },
+      {
+        key: "s2-50k",
+        address: "0x3878b78AfbA836634d76B2905b38d856C07c07ba",
+        distributor: "0x511F01C8E602b36CAD2C4765e20B97B767FD2214",
+      },
+      {
+        key: "s2-100k",
+        address: "0x378564Fb9c045E3D7F2AF7440708c95C46F3e738",
+        distributor: "0x88f0090D2903Ad7009E6a191F1aE9d8a51d6831F",
+      },
+    ],
+  );
+});
 
 test("support endpoint shows open bond lots and full validator, omitting unavailable reads", async () => {
   worker.__resetSupportCacheForTest();
