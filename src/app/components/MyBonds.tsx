@@ -7,8 +7,8 @@ import { formatUnits, isAddress } from "viem";
 import { Button } from "./Button";
 import {
   bondLotAbi,
-  CURRENT_LOT,
   IPFS_GATEWAY,
+  VISITOR_BOND_TIERS,
   isShareTier,
   isTermTier,
   termBondAbi,
@@ -16,6 +16,7 @@ import {
 } from "../../lib/bondLot";
 import { TERM_CHAIN } from "../../lib/flare";
 import type { BondClaimTier, ClaimPhase } from "../../hooks/useBondClaims";
+import type { SaleWindowRewardTier } from "../../hooks/useSaleWindowRewards";
 import type { EarnedBondLot } from "../../hooks/useEarned";
 import { fmtDate as fmtPayoutDate, fmtPct } from "../../lib/rewards";
 
@@ -31,11 +32,11 @@ import { fmtDate as fmtPayoutDate, fmtPct } from "../../lib/rewards";
  * pinned CID. No indexer, no cache, no gateway roulette.
  */
 
-const LIVE_SHARE_TIERS = CURRENT_LOT.tiers.filter(
+const LIVE_SHARE_TIERS = VISITOR_BOND_TIERS.filter(
   (t): t is BondTier & { address: `0x${string}` } => isShareTier(t) && !!t.address,
 );
 
-const LIVE_TERM_TIERS = CURRENT_LOT.tiers.filter(
+const LIVE_TERM_TIERS = VISITOR_BOND_TIERS.filter(
   (t): t is BondTier & { kind: "term"; address: `0x${string}` } => isTermTier(t) && !!t.address,
 );
 
@@ -62,6 +63,7 @@ export function MyBonds({
   compact = false,
   bare = false,
   tiers = [],
+  saleWindowTiers = [],
   history = [],
   apyPct = null,
   rewardsLoading = false,
@@ -73,6 +75,7 @@ export function MyBonds({
   compact?: boolean;
   bare?: boolean;
   tiers?: BondClaimTier[];
+  saleWindowTiers?: SaleWindowRewardTier[];
   history?: EarnedBondLot[];
   apyPct?: number | null;
   rewardsLoading?: boolean;
@@ -327,41 +330,51 @@ export function MyBonds({
               thing that distinguishes one from another is what it has earned.
               The stack opens into a compact grid for that. */}
           <div className="mt-4 grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {termGroups.map((g) => (
-              <Link key={g.tier.key} to="/nft/redeem" className="asset-tile p-0 text-left">
-                <div className={`relative${g.tokenIds.length > 1 ? " pt-2" : ""}`}>
-                  {g.tokenIds.length > 1 && (
-                    <>
-                      <div className="absolute inset-x-4 top-0 h-2 rounded-t-md border border-white/10 bg-white/[0.06]" />
-                      <div className="absolute inset-x-2 top-1 h-2 rounded-t-md border border-white/12 bg-white/[0.09]" />
-                    </>
-                  )}
-                  <img
-                    src={`${IPFS_GATEWAY}/${g.tier.imageCid}`}
-                    alt={`FlareForward Bonds ${g.tier.name}`}
-                    loading="lazy"
-                    className="relative aspect-square w-full object-cover"
-                  />
-                  {g.tokenIds.length > 1 && (
-                    <span className="absolute right-2 top-2 rounded-full bg-black/70 px-2.5 py-1 text-xs font-semibold text-[#FAFAFA]">
-                      ×{g.tokenIds.length}
+            {termGroups.map((g) => {
+              const payoutReward = tiers.find((candidate) => candidate.tier.key === g.tier.key);
+              const saleWindowReward = saleWindowTiers.find(
+                (candidate) => candidate.tier.key === g.tier.key,
+              );
+              const unclaimedWei =
+                (payoutReward?.claimableWei ?? 0n) + (saleWindowReward?.claimableWei ?? 0n);
+              const hasUnclaimed = !rewardsLoading && unclaimedWei > 0n;
+              return (
+                <Link key={g.tier.key} to="/nft/redeem" className="asset-tile p-0 text-left">
+                  <div className={`relative${g.tokenIds.length > 1 ? " pt-2" : ""}`}>
+                    {g.tokenIds.length > 1 && (
+                      <>
+                        <div className="absolute inset-x-4 top-0 h-2 rounded-t-md border border-white/10 bg-white/[0.06]" />
+                        <div className="absolute inset-x-2 top-1 h-2 rounded-t-md border border-white/12 bg-white/[0.09]" />
+                      </>
+                    )}
+                    <img
+                      src={`${IPFS_GATEWAY}/${g.tier.imageCid}`}
+                      alt={`FlareForward Bonds ${g.tier.name}`}
+                      loading="lazy"
+                      className="relative aspect-square w-full object-cover"
+                    />
+                    {g.tokenIds.length > 1 && (
+                      <span className="absolute right-2 top-2 rounded-full bg-black/70 px-2.5 py-1 text-xs font-semibold text-[#FAFAFA]">
+                        ×{g.tokenIds.length}
+                      </span>
+                    )}
+                  </div>
+                  {hasUnclaimed && <UnclaimedRibbon wei={unclaimedWei} />}
+                  <div className="p-4">
+                    <p className="font-semibold">
+                      {g.tier.name}
+                      <span className="ml-2 text-sm font-normal text-[#8FA0B8]">
+                        {g.tokenIds.length} bond{g.tokenIds.length === 1 ? "" : "s"}
+                      </span>
+                    </p>
+                    <p className="mt-2 text-sm text-[#8FA0B8]">Matures {fmtDate(g.maturity)}</p>
+                    <span className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-[#E85A95]">
+                      Redeem after maturity
                     </span>
-                  )}
-                </div>
-                <div className="p-4">
-                  <p className="font-semibold">
-                    {g.tier.name}
-                    <span className="ml-2 text-sm font-normal text-[#8FA0B8]">
-                      {g.tokenIds.length} bond{g.tokenIds.length === 1 ? "" : "s"}
-                    </span>
-                  </p>
-                  <p className="mt-2 text-sm text-[#8FA0B8]">Matures {fmtDate(g.maturity)}</p>
-                  <span className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-[#E85A95]">
-                    Redeem after maturity
-                  </span>
-                </div>
-              </Link>
-            ))}
+                  </div>
+                </Link>
+              );
+            })}
             {groups.map((g) => {
               const open = openTier === g.tier.key;
               const reward = tiers.find((candidate) => candidate.tier.key === g.tier.key);
@@ -434,7 +447,11 @@ export function MyBonds({
               Holding {totalHeld} bond{totalHeld === 1 ? "" : "s"}.
             </span>
             {termGroups.length > 0 && (
-              <span className="block">FTSO V2 redemption opens after maturity.</span>
+              <span className="block">
+                {LIVE_TERM_TIERS.some((tier) => tier.series === "FTSO 2")
+                  ? "Redemption for FTSO 1 · 12 month bonds and FTSO 2 bonds opens after maturity."
+                  : "FTSO 1 · 12 month bond redemption opens after maturity."}
+              </span>
             )}
           </p>
         </>

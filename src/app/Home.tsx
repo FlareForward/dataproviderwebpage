@@ -13,13 +13,23 @@ import {
   HeartHandshake,
 } from "lucide-react";
 import { Card, CardContent } from "./components/Card";
-import { StakingBatchTimer, StarshipStrip } from "./components/StarshipStrip";
+import { StakingBatchTimer, StarshipStrip, useFtso2 } from "./components/StarshipStrip";
+import { Ftso2LaunchNotice } from "./components/Ftso2LaunchNotice";
 import { useCharity } from "../hooks/useCharity";
 import { Button } from "./components/Button";
 import { useRewards } from "../hooks/useRewards";
 import { settledRate, fmtFlrCompact, fmtPct } from "../lib/rewards";
 import { LINKS } from "../lib/links";
 import { useBondApy } from "../hooks/useBondApy";
+import { VISITOR_BOND_TIERS } from "../lib/bondLot";
+import {
+  FTSO2_BOND_REWARDS_COPY,
+  FTSO2_GOAL_COPY,
+  FTSO2_GOAL_FLR,
+  FTSO2_GOAL_WINDOW_COPY,
+} from "../lib/ftso2Copy";
+
+const HAS_FTSO2 = VISITOR_BOND_TIERS.some((tier) => tier.series === "FTSO 2");
 
 /**
  * / — the front door, built to sell. One job: a visitor who has never heard
@@ -117,6 +127,7 @@ export default function Home() {
                     termEnd={rewards.staking.active_end_unix}
                   />
                 )}
+              <Ftso2Strip />
               <CharityStrip />
               <p className="mt-2 text-[11px] text-[#8FA0B8] text-center">
                 Sourced live from the Flare Systems Explorer and Flare RPC. Rates
@@ -196,7 +207,11 @@ export default function Home() {
               to="/nft"
               icon={<Flame size={18} />}
               title="FlareForward Bonds"
-              body="FTSO V1 bonds fund the validator self-bond; the FLR is not returned and every lot is closed today. FTSO V2 closed Nov 25, 2026: a 12 month bond, now bonded to the FlareForward validator, that pays rewards every two weeks and redeems at maturity. The next lot is announced here when it opens."
+              body={
+                HAS_FTSO2
+                  ? "FTSO 1 bonds fund the first validator self-bond. FTSO 1 · 12 month bonds are staked in the FTSO 1 validator. FTSO 2 bonds fund the second validator and redeem at maturity. While the FTSO 2 sale is open, its FLR is delegated and earns delegation rewards for holders to claim."
+                  : "FTSO 1 bonds fund the validator self-bond; the FLR is not returned and every original lot is closed today. FTSO 1 · 12 month bonds closed Nov 25, 2026 and are now bonded to the FTSO 1 validator. They pay rewards every two weeks and redeem at maturity. The next lot is announced here when it opens."
+              }
             />
             {/* The odd one out: the first three are ways to back us, this one
                 is where you go once you have. It keeps its slot in the row, but
@@ -296,7 +311,7 @@ function XGlyph() {
 }
 
 /**
- * FTSO V1 validator capacity, with the 14-day staking payout window under it:
+ * FTSO 1 validator capacity, with the 14-day staking payout window under it:
  * when the current batch of four reward epochs ends and about when Flare pays
  * it. The per-epoch timer stays out; the batch is the date that matters.
  */
@@ -315,7 +330,7 @@ function StakingCapacityStrip({
   return (
     <StarshipStrip
       className="mt-4"
-      name="FTSO V1"
+      name="FTSO 1"
       label="Validator capacity"
       // Under 1 FLR open is full in practice: the node reports dust like 0.29 FLR.
       badge={open < 1 ? { text: "Full", tone: "neutral" } : undefined}
@@ -323,7 +338,7 @@ function StakingCapacityStrip({
       barTone="pink"
       left={`${fmtFlrCompact(staked)} FLR staked`}
       right={`${fmtFlrCompact(open)} FLR open of ${fmtFlrCompact(capacity)} FLR`}
-      link={{ to: "/nft", text: "FTSO V1 NFTs" }}
+      link={{ to: "/nft", text: "FTSO 1 NFTs" }}
       corner={termEnd ? <ValidatorTermNote endUnix={termEnd} /> : undefined}
       footer={<StakingBatchTimer />}
     />
@@ -361,10 +376,61 @@ function ValidatorTermNote({ endUnix }: { endUnix: number }) {
   );
 }
 
+function Ftso2Strip() {
+  const series = useFtso2();
+  if (!series) return null;
+  const goal = Number(FTSO2_GOAL_FLR);
+  const latestClose = series.mintDeadline
+    ? new Date(series.mintDeadline * 1000).toLocaleDateString(undefined, {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      })
+    : null;
+
+  return (
+    <StarshipStrip
+      className="mt-3"
+      name="FTSO 2"
+      label="12 month bond"
+      badge={
+        series.saleClosed
+          ? { text: "Closed", tone: "neutral" }
+          : series.anyOpen
+            ? { text: "Mint open", tone: "neutral" }
+            : { text: "Awaiting close", tone: "neutral" }
+      }
+      barPct={goal > 0 ? (series.raised / goal) * 100 : 0}
+      barTone="pink"
+      left={`${goal.toLocaleString("en-US")} FLR raise goal`}
+      right={`${series.raised.toLocaleString("en-US", { maximumFractionDigits: 0 })} FLR raised`}
+      note={
+        series.saleClosed ? (
+          FTSO2_BOND_REWARDS_COPY
+        ) : (
+          <span className="block space-y-1.5">
+            <span className="block text-[#FAFAFA]/90">{FTSO2_GOAL_COPY}</span>
+            <span className="block text-[#FAFAFA]/90">{FTSO2_GOAL_WINDOW_COPY}</span>
+            <Ftso2LaunchNotice saleClosed={series.saleClosed} />
+            {latestClose && (
+              <span className="block text-[11px]">Latest the sale can close: {latestClose}.</span>
+            )}
+          </span>
+        )
+      }
+      link={{
+        to: "/nft",
+        text: series.saleClosed ? "FTSO 2 bonds" : "Mint FTSO 2",
+        showArrow: false,
+      }}
+    />
+  );
+}
+
 /**
  * The charity Safe: what 5% of FTSO profit has sent it so far, read live
  * through /api/charity (operator 2026-11-26: "funds raised from profits",
- * on the home page where the FTSO V2 strip was).
+ * on the home page where the first term-lot strip was).
  */
 function CharityStrip() {
   const { data } = useCharity();

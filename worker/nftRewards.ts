@@ -16,7 +16,7 @@
  * lastClaimed reads, batched ~200 calls per RPC request).
  */
 
-import { CURRENT_LOT, isTermTier } from "../src/lib/bondLot.js";
+import { VISITOR_BOND_TIERS, isTermTier } from "../src/lib/bondLot.js";
 
 const RPC = "https://flare-api.flare.network/ext/C/rpc";
 const BLOCKSCOUT = "https://flare-explorer.flare.network/api";
@@ -43,7 +43,7 @@ const TOKEN_LABELS: Record<string, string> = {
   [WFLR]: "WFLR",
 };
 const TERM_BOND_ADDRESSES = new Set(
-  CURRENT_LOT.tiers
+  VISITOR_BOND_TIERS
     .filter(isTermTier)
     .map((tier) => tier.address?.toLowerCase())
     .filter((address): address is string => !!address),
@@ -96,22 +96,34 @@ export const LOTS: Lot[] = [
   },
   {
     slug: "s2-10k",
-    name: "FTSO V2 · 10,000 FLR",
+    name: "FTSO 1 · 12 month bond · 10,000 FLR",
     distributor: "0x432ebe4Bb53a6f606EA6Ef23d768e449598EcECe",
     live: true,
   },
   {
     slug: "s2-50k",
-    name: "FTSO V2 · 50,000 FLR",
+    name: "FTSO 1 · 12 month bond · 50,000 FLR",
     distributor: "0x511F01C8E602b36CAD2C4765e20B97B767FD2214",
     live: true,
   },
   {
     slug: "s2-100k",
-    name: "FTSO V2 · 100,000 FLR",
+    name: "FTSO 1 · 12 month bond · 100,000 FLR",
     distributor: "0x88f0090D2903Ad7009E6a191F1aE9d8a51d6831F",
     live: true,
   },
+  ...VISITOR_BOND_TIERS.flatMap((tier): Lot[] =>
+    tier.series === "FTSO 2" && tier.distributor
+      ? [
+          {
+            slug: tier.key,
+            name: tier.name,
+            distributor: tier.distributor,
+            live: true,
+          },
+        ]
+      : [],
+  ),
 ];
 
 /**

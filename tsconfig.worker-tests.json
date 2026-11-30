@@ -18,12 +18,15 @@
     "worker/stakeHistory.test.ts",
     "src/lib/termPreview.ts",
     "src/lib/bondLot.ts",
+    "src/lib/saleWindowRewards.ts",
+    "src/lib/ftso2Copy.ts",
     "src/lib/bondApy.ts",
     "worker/bondApy.test.ts",
     "worker/fspRewards.test.ts",
     "worker/index.ts",
     "worker/earned.ts",
     "worker/nftRewards.ts",
+    "worker/saleWindowRewards.test.ts",
     "worker/support.test.ts",
     "worker/earned.test.ts"
   ]

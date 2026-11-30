@@ -1,5 +1,11 @@
 import { ShieldCheck } from "lucide-react";
-import { CUSTODY, CURRENT_LOT, isShareTier } from "../../lib/bondLot";
+import {
+  CUSTODY,
+  FTSO2_SALE_WINDOW_REWARDS_ADDRESS,
+  VISITOR_BOND_TIERS,
+  isShareTier,
+  isTermTier,
+} from "../../lib/bondLot";
 import { EXPLORER_URL } from "../../lib/flare";
 
 /**
@@ -16,7 +22,9 @@ export function CustodySection() {
   const safe = CUSTODY.bondTreasurySafe;
   const addr = (a: string) => `${EXPLORER_URL}/address/${a}`;
   const link = "break-all text-[#E85A95] hover:underline";
-  const deployedDistributors = CURRENT_LOT.tiers.filter((t) => isShareTier(t) && t.distributor);
+  const deployedDistributors = VISITOR_BOND_TIERS.filter((t) => isShareTier(t) && t.distributor);
+  const termTiers = VISITOR_BOND_TIERS.filter(isTermTier);
+  const hasFtso2 = termTiers.some((tier) => tier.series === "FTSO 2");
 
   return (
     <section id="custody" className="scroll-mt-6">
@@ -30,16 +38,16 @@ export function CustodySection() {
           <div className="space-y-4">
             <p className="text-[#FAFAFA]/90">
               <strong className="text-[#FAFAFA]">
-                When you mint a FTSO V1 bond, your FLR becomes FlareForward&apos;s.
+                When you mint a FTSO 1 bond, your FLR becomes FlareForward&apos;s.
               </strong>{" "}
               It is not held in escrow or in trust, and it is not returned.
             </p>
 
             <p>
-              <strong className="text-[#FAFAFA]">Where FTSO V1 funds go.</strong> From the
+              <strong className="text-[#FAFAFA]">Where FTSO 1 funds go.</strong> From the
               lot&apos;s mint contract to the Bond Treasury Safe, where it is
               wrapped and delegated to the FlareForward FTSO provider until the
-              lot closes. At close it is bonded to the validator. No contract
+              lot closes. At close it is bonded to the FTSO 1 validator. No contract
               forces that sequence; it is what we do.
             </p>
 
@@ -49,7 +57,7 @@ export function CustodySection() {
                 <>
                   The Bond Treasury Safe, a 2-of-3 multisig of the three
                   FlareForward principals. Nothing leaves it without two
-                  signatures. Every FTSO V1 lot&apos;s mint contract is owned
+                  signatures. Every FTSO 1 lot&apos;s mint contract is owned
                   by that Safe.
                 </>
               ) : (
@@ -65,8 +73,8 @@ export function CustodySection() {
             </p>
 
             <p>
-              <strong className="text-[#FAFAFA]">How FTSO V1 holders get paid.</strong> Each
-              closed FTSO V1 lot gets its own distribution contract. We measure what the
+              <strong className="text-[#FAFAFA]">How FTSO 1 holders get paid.</strong> Each
+              closed FTSO 1 lot gets its own distribution contract. We measure what the
               validator earned, deposit FLR into that contract, and holders claim an equal
               per-token share. The deposit is a decision we make, not something a contract
               compels. Distribution contracts are owned by the same 2-of-3 Safe.
@@ -80,7 +88,7 @@ export function CustodySection() {
 
             <p>
               <strong className="text-[#FAFAFA]">How you exit.</strong> By
-              selling the NFT. For FTSO V1, there is no burn-to-redeem. No redemption window
+              selling the NFT. For FTSO 1, there is no burn-to-redeem. No redemption window
               is open and none is scheduled.
             </p>
 
@@ -146,10 +154,42 @@ export function CustodySection() {
               </li>
               <li>
                 • <strong className="text-[#FAFAFA]">Owner minting.</strong>{" "}
-              The FTSO V1 lot contracts let the owner mint at no cost. We do not use this on
+              The FTSO 1 lot contracts let the owner mint at no cost. We do not use this on
               public lots, and the owner is the 2-of-3 Safe.
               </li>
             </ul>
+
+            {hasFtso2 && (
+              <>
+                <h3 className="pt-2 font-semibold text-[#FAFAFA]">Term bond contracts</h3>
+                <ul className="space-y-2 pl-1">
+                  {termTiers.map((tier) => (
+                    <li key={tier.key}>
+                      • <strong className="text-[#FAFAFA]">{tier.name}.</strong>{" "}
+                      <a href={addr(tier.address)} target="_blank" rel="noopener noreferrer" className={link}>
+                        bond
+                      </a>
+                      {tier.vault && (
+                        <>
+                          {" "}<span aria-hidden="true">·</span>{" "}
+                          <a href={addr(tier.vault)} target="_blank" rel="noopener noreferrer" className={link}>
+                            vault
+                          </a>
+                        </>
+                      )}
+                    </li>
+                  ))}
+                  {FTSO2_SALE_WINDOW_REWARDS_ADDRESS && (
+                    <li>
+                      • <strong className="text-[#FAFAFA]">FTSO 2 sale-window rewards.</strong>{" "}
+                      <a href={addr(FTSO2_SALE_WINDOW_REWARDS_ADDRESS)} target="_blank" rel="noopener noreferrer" className={link}>
+                        contract
+                      </a>
+                    </li>
+                  )}
+                </ul>
+              </>
+            )}
 
             <h3 className="pt-2 font-semibold text-[#FAFAFA]">How it got here</h3>
             <p>

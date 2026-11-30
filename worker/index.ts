@@ -14,7 +14,7 @@
  * otherwise rewrite them to index.html.
  */
 
-import { CURRENT_LOT, tierKind, type BondTier } from "../src/lib/bondLot.js";
+import { VISITOR_BOND_TIERS, tierKind, type BondTier } from "../src/lib/bondLot.js";
 import { handleNftRewards } from "./nftRewards.js";
 import { handleBondYield, loadLastMeasuredEpoch } from "./bondYield.js";
 import { handleEarned } from "./earned.js";
@@ -700,7 +700,7 @@ async function readSupportBondTier(
 }
 
 async function loadSupportBonds(): Promise<SupportBondRow[]> {
-  const rows = await Promise.all(CURRENT_LOT.tiers.map(readSupportBondTier));
+  const rows = await Promise.all(VISITOR_BOND_TIERS.map(readSupportBondTier));
   return rows.filter((row): row is SupportBondRow => row !== null);
 }
 

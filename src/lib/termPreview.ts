@@ -9,9 +9,10 @@ export interface TermPreviewConfig {
   chainId: number;
   rpc: string;
   tiers: Record<string, TermPreviewTier>;
+  saleWindowRewards?: `0x${string}`;
 }
 
-function parseTermPreview(raw: unknown, dev: boolean): TermPreviewConfig | null {
+export function parseTermPreview(raw: unknown, dev: boolean): TermPreviewConfig | null {
   if (!dev || typeof raw !== "string" || raw.trim() === "") {
     return null;
   }
@@ -21,6 +22,7 @@ function parseTermPreview(raw: unknown, dev: boolean): TermPreviewConfig | null 
       chainId?: unknown;
       rpc?: unknown;
       tiers?: unknown;
+      saleWindowRewards?: unknown;
     };
     const chainId = parsed.chainId;
     if (!Number.isInteger(chainId) || typeof parsed.rpc !== "string") {
@@ -44,9 +46,12 @@ function parseTermPreview(raw: unknown, dev: boolean): TermPreviewConfig | null 
       };
     }
 
-    return Object.keys(tiers).length > 0
-      ? { chainId: chainId as number, rpc: parsed.rpc, tiers }
-      : null;
+    if (Object.keys(tiers).length === 0) return null;
+    const saleWindowRewards =
+      typeof parsed.saleWindowRewards === "string" && ADDRESS_RE.test(parsed.saleWindowRewards)
+        ? (parsed.saleWindowRewards as `0x${string}`)
+        : undefined;
+    return { chainId: chainId as number, rpc: parsed.rpc, tiers, saleWindowRewards };
   } catch {
     return null;
   }

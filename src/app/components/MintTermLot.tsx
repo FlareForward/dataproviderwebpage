@@ -21,6 +21,14 @@ import {
 } from "../../lib/bondLot";
 import { TERM_CHAIN, TERM_EXPLORER_URL } from "../../lib/flare";
 import { TERM_PREVIEW } from "../../lib/termPreview";
+import {
+  FTSO2_BOND_REWARDS_COPY,
+  FTSO2_DELEGATION_COPY,
+  FTSO2_GOAL_COPY,
+  FTSO2_GOAL_WINDOW_COPY,
+  FTSO2_SNAPSHOT_COPY,
+} from "../../lib/ftso2Copy";
+import { Ftso2LaunchNotice } from "./Ftso2LaunchNotice";
 
 /** Whole FLR with separators. The dust below 1 FLR is noise on a sales page. */
 function fmtFlr(wei: bigint, round: "nearest" | "up" = "nearest"): string {
@@ -50,6 +58,7 @@ export function MintTermLot({ tier }: { tier: BondTier }) {
   const { isConnected, chainId: walletChainId, address: account } = useAccount();
   const [qtyText, setQtyText] = useState("1");
   const address = tier.address;
+  const isFtso2 = tier.series === "FTSO 2";
   const chainId = TERM_CHAIN.id;
   const onTargetChain = !isConnected || walletChainId === chainId;
   const { switchChainAsync, isPending: switching } = useSwitchChain();
@@ -231,7 +240,11 @@ export function MintTermLot({ tier }: { tier: BondTier }) {
             )}
             <span
               className={`rounded-full border px-2.5 py-0.5 text-[10px] font-medium ${
-                openForMint
+                isFtso2
+                  ? openForMint
+                    ? "border-[#E85A95]/50 bg-[#E85A95]/10 text-[#FAFAFA]"
+                    : "border-white/15 bg-white/5 text-[#FAFAFA]"
+                  : openForMint
                   ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-300"
                   : saleEnded
                     ? "border-white/15 bg-white/5 text-[#8FA0B8]"
@@ -279,10 +292,19 @@ export function MintTermLot({ tier }: { tier: BondTier }) {
                 style={{ width: `${Math.min(100, soldPct)}%` }}
               />
             </div>
-            {openForMint && (
+            {openForMint && !isFtso2 && (
               <p className="mt-3 text-xs leading-relaxed text-[#8FA0B8]">
                 Sale open until {fmtDate(mintDeadline)} at the latest. It may close sooner.
               </p>
+            )}
+
+            {/* The goal, 24-hour launch and delegation wording is said ONCE, in the lot
+                header on the bonds page. A card carries only the launch notice (when
+                one is set) so three cards do not repeat five paragraphs each. */}
+            {isFtso2 && saleClosed !== true && (
+              <div className="mt-3 text-sm leading-relaxed text-[#FAFAFA]/90">
+                <Ftso2LaunchNotice saleClosed={false} />
+              </div>
             )}
 
             {notOpenedYet ? (
@@ -293,7 +315,7 @@ export function MintTermLot({ tier }: { tier: BondTier }) {
               <div className="mt-4 rounded-xl border border-white/10 bg-white/[0.04] p-4">
                 <p className="text-sm font-semibold text-[#FAFAFA]">Sale closed</p>
                 <p className="mt-1 text-sm leading-relaxed text-[#8FA0B8]">
-                  Holders redeem FTSO V2 bonds after maturity and vault finalization.
+                  Holders redeem {tier.series} bonds after maturity and vault finalization.
                 </p>
                 <Link
                   to="/nft/redeem"
@@ -345,8 +367,14 @@ export function MintTermLot({ tier }: { tier: BondTier }) {
                 </div>
               </div>
             ) : !onTargetChain ? (
-              <div className="mt-4 rounded-xl border border-amber-400/30 bg-amber-400/10 p-4">
-                <p className="flex items-center gap-2 text-sm font-semibold text-amber-300">
+              <div
+                className={`mt-4 rounded-xl border p-4 ${
+                  isFtso2
+                    ? "border-[#E85A95]/40 bg-[#E85A95]/10"
+                    : "border-amber-400/30 bg-amber-400/10"
+                }`}
+              >
+                <p className={`flex items-center gap-2 text-sm font-semibold ${isFtso2 ? "text-[#FAFAFA]" : "text-amber-300"}`}>
                   <AlertTriangle size={16} />
                   Your wallet is on another network
                 </p>
@@ -400,10 +428,12 @@ export function MintTermLot({ tier }: { tier: BondTier }) {
                   </p>
                 )}
 
-                <p className="mt-3 text-xs leading-relaxed text-amber-300/90">
-                  Your FLR backs the validator for this term. Once the validator launches, rewards are
-                  paid every two weeks. At maturity, redeem the bond for its share of the bond vault. Returns are not guaranteed.
-                </p>
+                {!isFtso2 && (
+                  <p className="mt-3 text-xs leading-relaxed text-amber-300/90">
+                    Your FLR backs the validator for this term. Once the validator launches, rewards are
+                    paid every two weeks. At maturity, redeem the bond for its share of the bond vault. Returns are not guaranteed.
+                  </p>
+                )}
 
                 <Button
                   className="mt-3 w-full"
