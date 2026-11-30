@@ -19,6 +19,7 @@
     "src/lib/termPreview.ts",
     "src/lib/bondLot.ts",
     "src/lib/saleWindowRewards.ts",
+    "src/lib/ftso2Copy.ts",
     "src/lib/bondApy.ts",
     "worker/bondApy.test.ts",
     "worker/fspRewards.test.ts",

@@ -34,11 +34,15 @@ type BondRecord = { tier: LiveTermTier; tokenId: bigint };
 const LIVE_TERM_TIERS = VISITOR_BOND_TIERS.filter(
   (tier): tier is LiveTermTier => isTermTier(tier) && !!tier.address,
 );
-const HAS_FTSO_V3 = LIVE_TERM_TIERS.some((tier) => tier.series === "FTSO V3");
-const TERM_SERIES_NAME = HAS_FTSO_V3 ? "FTSO V2 and V3" : "FTSO V2";
-const TERM_HEADING_ID = HAS_FTSO_V3 ? "your-term-bonds" : "your-starship2-bonds";
-const DISPLAY_REDEMPTION_STEPS = HAS_FTSO_V3
-  ? REDEMPTION_STEPS.map((step) => step.replace("FTSO V2", "FTSO V2 and V3"))
+const HAS_FTSO2 = LIVE_TERM_TIERS.some((tier) => tier.series === "FTSO 2");
+const TERM_SERIES_NAME = HAS_FTSO2
+  ? "FTSO 1 · 12 month bonds and FTSO 2"
+  : "FTSO 1 · 12 month bonds";
+const TERM_HEADING_ID = HAS_FTSO2 ? "your-term-bonds" : "your-first-validator-term-bonds";
+const DISPLAY_REDEMPTION_STEPS = HAS_FTSO2
+  ? REDEMPTION_STEPS.map((step) =>
+      step.replace("Each FTSO 1 · 12 month bond", "Each FTSO 1 · 12 month or FTSO 2 bond"),
+    )
   : REDEMPTION_STEPS;
 
 function fmtFlr(wei: bigint | null | undefined): string {

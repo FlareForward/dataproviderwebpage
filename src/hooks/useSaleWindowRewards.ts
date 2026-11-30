@@ -2,9 +2,9 @@ import { useCallback, useMemo, useState } from "react";
 import { useAccount, usePublicClient, useReadContracts, useWriteContract } from "wagmi";
 import { toast } from "sonner";
 import {
-  SALE_WINDOW_REWARDS_ADDRESS,
+  FTSO2_SALE_WINDOW_REWARDS_ADDRESS,
   VISITOR_BOND_TIERS,
-  saleWindowRewardsAbi,
+  ftso2SaleWindowRewardsAbi,
   termBondAbi,
   type BondTier,
 } from "../lib/bondLot";
@@ -13,19 +13,19 @@ import { claimPositiveSaleWindowChunks } from "../lib/saleWindowRewards";
 
 const ZERO = "0x0000000000000000000000000000000000000000" as const;
 
-type LiveV3Tier = BondTier & { kind: "term"; address: `0x${string}` };
+type LiveFtso2Tier = BondTier & { kind: "term"; address: `0x${string}` };
 
 export type SaleWindowClaimPhase = "idle" | "claiming" | "claimed" | "failed";
 
 export interface SaleWindowRewardTier {
-  tier: LiveV3Tier;
+  tier: LiveFtso2Tier;
   held: number;
   tokenIds: bigint[];
   claimableWei: bigint;
 }
 
-const LIVE_V3_TIERS = VISITOR_BOND_TIERS.filter(
-  (tier): tier is LiveV3Tier => tier.series === "FTSO V3" && tier.kind === "term",
+const LIVE_FTSO2_TIERS = VISITOR_BOND_TIERS.filter(
+  (tier): tier is LiveFtso2Tier => tier.series === "FTSO 2" && tier.kind === "term",
 );
 
 export function useSaleWindowRewards(viewedAddress?: `0x${string}`) {
@@ -39,7 +39,7 @@ export function useSaleWindowRewards(viewedAddress?: `0x${string}`) {
   const [phase, setPhase] = useState<SaleWindowClaimPhase>("idle");
   const [activeTierKey, setActiveTierKey] = useState<string | null>(null);
   const [lastTx, setLastTx] = useState<`0x${string}` | null>(null);
-  const active = !!SALE_WINDOW_REWARDS_ADDRESS && LIVE_V3_TIERS.length > 0;
+  const active = !!FTSO2_SALE_WINDOW_REWARDS_ADDRESS && LIVE_FTSO2_TIERS.length > 0;
 
   const {
     data: balances,
@@ -48,7 +48,7 @@ export function useSaleWindowRewards(viewedAddress?: `0x${string}`) {
     isError: balancesError,
   } = useReadContracts({
     contracts: active
-      ? LIVE_V3_TIERS.map((tier) => ({
+      ? LIVE_FTSO2_TIERS.map((tier) => ({
           address: tier.address,
           abi: termBondAbi,
           functionName: "balanceOf" as const,
@@ -61,7 +61,7 @@ export function useSaleWindowRewards(viewedAddress?: `0x${string}`) {
 
   const indexCalls = useMemo(
     () =>
-      LIVE_V3_TIERS.flatMap((tier, tierIndex) => {
+      LIVE_FTSO2_TIERS.flatMap((tier, tierIndex) => {
         const held = Number((balances?.[tierIndex]?.result as bigint | undefined) ?? 0n);
         return Array.from({ length: held }, (_, index) => ({ tier, index }));
       }),
@@ -100,9 +100,9 @@ export function useSaleWindowRewards(viewedAddress?: `0x${string}`) {
 
   const claimableCalls = useMemo(
     () => {
-      const rewardsAddress = SALE_WINDOW_REWARDS_ADDRESS;
+      const rewardsAddress = FTSO2_SALE_WINDOW_REWARDS_ADDRESS;
       if (!active || !rewardsAddress) return [];
-      return LIVE_V3_TIERS.flatMap((tier) => {
+      return LIVE_FTSO2_TIERS.flatMap((tier) => {
         const tokenIds = tokenIdsByTier.get(tier.key) ?? [];
         return tokenIds.length > 0
           ? [
@@ -110,7 +110,7 @@ export function useSaleWindowRewards(viewedAddress?: `0x${string}`) {
                 tier,
                 contract: {
                   address: rewardsAddress,
-                  abi: saleWindowRewardsAbi,
+                  abi: ftso2SaleWindowRewardsAbi,
                   functionName: "claimableMany" as const,
                   args: [tier.address, tokenIds] as const,
                   chainId: TERM_CHAIN.id,
@@ -138,7 +138,7 @@ export function useSaleWindowRewards(viewedAddress?: `0x${string}`) {
   });
 
   const perTier = useMemo<SaleWindowRewardTier[]>(() => {
-    return LIVE_V3_TIERS.map((tier, tierIndex) => {
+    return LIVE_FTSO2_TIERS.map((tier, tierIndex) => {
       const callIndex = claimableCalls.findIndex((call) => call.tier.key === tier.key);
       return {
         tier,
@@ -170,7 +170,7 @@ export function useSaleWindowRewards(viewedAddress?: `0x${string}`) {
 
   const claimTierRewards = useCallback(
     async (reward: SaleWindowRewardTier) => {
-      const rewardsAddress = SALE_WINDOW_REWARDS_ADDRESS;
+      const rewardsAddress = FTSO2_SALE_WINDOW_REWARDS_ADDRESS;
       if (!rewardsAddress || !publicClient || reward.tokenIds.length === 0) return;
       setActiveTierKey(reward.tier.key);
       const claimed = await claimPositiveSaleWindowChunks(
@@ -178,14 +178,14 @@ export function useSaleWindowRewards(viewedAddress?: `0x${string}`) {
         (chunk) =>
           publicClient.readContract({
             address: rewardsAddress,
-            abi: saleWindowRewardsAbi,
+            abi: ftso2SaleWindowRewardsAbi,
             functionName: "claimableMany",
             args: [reward.tier.address, chunk],
           }),
         async (chunk) => {
           const hash = await writeContractAsync({
             address: rewardsAddress,
-            abi: saleWindowRewardsAbi,
+            abi: ftso2SaleWindowRewardsAbi,
             functionName: "claim",
             args: [reward.tier.address, chunk],
             chainId: TERM_CHAIN.id,

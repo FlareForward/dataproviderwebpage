@@ -96,24 +96,24 @@ export const LOTS: Lot[] = [
   },
   {
     slug: "s2-10k",
-    name: "FTSO V2 · 10,000 FLR",
+    name: "FTSO 1 · 12 month bond · 10,000 FLR",
     distributor: "0x432ebe4Bb53a6f606EA6Ef23d768e449598EcECe",
     live: true,
   },
   {
     slug: "s2-50k",
-    name: "FTSO V2 · 50,000 FLR",
+    name: "FTSO 1 · 12 month bond · 50,000 FLR",
     distributor: "0x511F01C8E602b36CAD2C4765e20B97B767FD2214",
     live: true,
   },
   {
     slug: "s2-100k",
-    name: "FTSO V2 · 100,000 FLR",
+    name: "FTSO 1 · 12 month bond · 100,000 FLR",
     distributor: "0x88f0090D2903Ad7009E6a191F1aE9d8a51d6831F",
     live: true,
   },
   ...VISITOR_BOND_TIERS.flatMap((tier): Lot[] =>
-    tier.series === "FTSO V3" && tier.distributor
+    tier.series === "FTSO 2" && tier.distributor
       ? [
           {
             slug: tier.key,

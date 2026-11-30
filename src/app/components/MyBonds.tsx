@@ -448,9 +448,9 @@ export function MyBonds({
             </span>
             {termGroups.length > 0 && (
               <span className="block">
-                {LIVE_TERM_TIERS.some((tier) => tier.series === "FTSO V3")
-                  ? "FTSO V2 and V3 redemption opens after maturity."
-                  : "FTSO V2 redemption opens after maturity."}
+                {LIVE_TERM_TIERS.some((tier) => tier.series === "FTSO 2")
+                  ? "Redemption for FTSO 1 · 12 month bonds and FTSO 2 bonds opens after maturity."
+                  : "FTSO 1 · 12 month bond redemption opens after maturity."}
               </span>
             )}
           </p>

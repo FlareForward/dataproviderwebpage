@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import test from "node:test";
 import {
-  FTSO_V3_TERM_TIERS,
+  FTSO2_TERM_TIERS,
   PAID_TIERS,
   VISITOR_BOND_TIERS,
   visitorBondTiers,
@@ -11,6 +13,7 @@ import {
   claimPositiveSaleWindowChunks,
   saleWindowClaimChunks,
 } from "../src/lib/saleWindowRewards.js";
+import { formatFtso2LaunchNotice, getFtso2LaunchState } from "../src/lib/ftso2Copy.js";
 import { parseTermPreview } from "../src/lib/termPreview.js";
 import { LOTS } from "./nftRewards.js";
 
@@ -18,15 +21,15 @@ const PREVIEW = JSON.stringify({
   chainId: 114,
   rpc: "https://coston2-api.flare.network/ext/C/rpc",
   tiers: {
-    "v3-10k": {
+    "f2-10k": {
       address: "0x0000000000000000000000000000000000000011",
       vault: "0x0000000000000000000000000000000000000012",
     },
-    "v3-50k": {
+    "f2-50k": {
       address: "0x0000000000000000000000000000000000000021",
       vault: "0x0000000000000000000000000000000000000022",
     },
-    "v3-100k": {
+    "f2-100k": {
       address: "0x0000000000000000000000000000000000000031",
       vault: "0x0000000000000000000000000000000000000032",
     },
@@ -34,22 +37,22 @@ const PREVIEW = JSON.stringify({
   saleWindowRewards: "0x0000000000000000000000000000000000000041",
 });
 
-test("FTSO V3 stays out of every public list while launch addresses are null", () => {
+test("FTSO 2 stays out of every public list while launch addresses are null", () => {
   assert.deepEqual(
-    VISITOR_BOND_TIERS.filter((tier) => tier.series === "FTSO V3"),
+    VISITOR_BOND_TIERS.filter((tier) => tier.series === "FTSO 2"),
     [],
   );
   assert.deepEqual(
-    PAID_TIERS.filter((tier) => tier.series === "FTSO V3"),
+    PAID_TIERS.filter((tier) => tier.series === "FTSO 2"),
     [],
   );
   assert.deepEqual(
-    LOTS.filter((lot) => lot.slug.startsWith("v3-")),
+    LOTS.filter((lot) => lot.slug.startsWith("f2-")),
     [],
   );
 });
 
-test("FTSO V3 tiers and rewards address are available through term preview", () => {
+test("FTSO 2 tiers and rewards address are available through term preview", () => {
   const preview = parseTermPreview(PREVIEW, true);
   assert.ok(preview);
   assert.equal(
@@ -57,14 +60,55 @@ test("FTSO V3 tiers and rewards address are available through term preview", () 
     "0x0000000000000000000000000000000000000041",
   );
   const visiblePreviewTiers = visitorBondTiers(
-    FTSO_V3_TERM_TIERS.map((tier) => withTermPreview(tier, preview)),
+    FTSO2_TERM_TIERS.map((tier) => withTermPreview(tier, preview)),
     preview.saleWindowRewards,
   );
   assert.deepEqual(
     visiblePreviewTiers.map((tier) => tier.key),
-    ["v3-10k", "v3-50k", "v3-100k"],
+    ["f2-10k", "f2-50k", "f2-100k"],
   );
   assert.ok(visiblePreviewTiers.every((tier) => tier.address && tier.vault));
+});
+
+test("FTSO 2 launch notice has off, scheduled, and launching states at a fixed clock", () => {
+  const now = Date.UTC(2026, 10, 30, 18, 0, 0) / 1000;
+  assert.equal(getFtso2LaunchState(null, false, now), null);
+  const scheduled = getFtso2LaunchState(now + 86_400, false, now);
+  assert.deepEqual(scheduled, {
+    status: "scheduled",
+    launchAt: now + 86_400,
+  });
+  assert.ok(scheduled);
+  assert.match(
+    formatFtso2LaunchNotice(scheduled),
+    /^Goal reached\. FTSO 2 launches .+\. The sale stays open until then\.$/,
+  );
+  const launching = getFtso2LaunchState(now - 1, false, now);
+  assert.deepEqual(launching, { status: "launching" });
+  assert.ok(launching);
+  assert.equal(formatFtso2LaunchNotice(launching), "FTSO 2 is launching.");
+  assert.equal(getFtso2LaunchState(now + 86_400, true, now), null);
+});
+
+function sourceFiles(root: string): string[] {
+  return readdirSync(root, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(root, entry.name);
+    if (entry.isDirectory()) return sourceFiles(path);
+    return /\.(?:ts|tsx)$/.test(entry.name) && !entry.name.endsWith(".test.ts") ? [path] : [];
+  });
+}
+
+test("visitor-facing source contains no validator-version names", () => {
+  const files = [
+    ...sourceFiles("src"),
+    ...sourceFiles("worker"),
+    "public/bonds/ftso-2-10k.json",
+    "public/bonds/ftso-2-50k.json",
+    "public/bonds/ftso-2-100k.json",
+  ];
+  const forbidden = /FTSO V(?:1|2|3)|FTSO 3/;
+  const violations = files.filter((file) => forbidden.test(readFileSync(file, "utf8")));
+  assert.deepEqual(violations, []);
 });
 
 test("sale-window claims split 45 ids into 20, 20, 5 and skip a zero chunk", async () => {

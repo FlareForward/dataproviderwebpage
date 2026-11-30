@@ -42,7 +42,7 @@ export function StarshipStrip({
   left: ReactNode;
   right?: ReactNode;
   link: { to: string; text: string; showArrow?: boolean };
-  /** A milestone on the bar, e.g. the FTSO V2 launch amount: a tick plus a label under it. */
+  /** A milestone on the bar, e.g. a launch amount: a tick plus a label under it. */
   mark?: { pct: number; label: string };
   /** A quiet fact in the top-right corner of the box, e.g. when the term ends. */
   corner?: ReactNode;
@@ -113,7 +113,7 @@ export function StarshipStrip({
           </Link>
         </span>
       </div>
-      {note && <p className="text-xs leading-snug text-[#8FA0B8]">{note}</p>}
+      {note && <div className="text-xs leading-snug text-[#8FA0B8]">{note}</div>}
       {footer && <div className="border-t border-white/8 pt-3">{footer}</div>}
     </div>
   );
@@ -129,7 +129,7 @@ const fmtDay = (ts: number) =>
     day: "numeric",
   });
 
-/** The 14-day staking payout batch shown beside the FTSO V1 heading. */
+/** The 14-day staking payout batch shown beside the FTSO 1 heading. */
 export function StakingBatchTimer() {
   const { data } = useRewardEpochState();
   const batch = data ? stakingBatch(data.epoch, data.endTs) : null;
@@ -162,12 +162,12 @@ export function StakingBatchTimer() {
 
 const STARSHIP2_TIERS = VISITOR_BOND_TIERS.filter(
   (t): t is typeof t & { kind: "term"; address: `0x${string}` } =>
-    isTermTier(t) && t.series === "FTSO V2",
+    isTermTier(t) && t.series === "FTSO 1 · 12 month bonds",
 );
 
-const STARSHIP3_TIERS = VISITOR_BOND_TIERS.filter(
+const FTSO2_TIERS = VISITOR_BOND_TIERS.filter(
   (t): t is typeof t & { kind: "term"; address: `0x${string}` } =>
-    isTermTier(t) && t.series === "FTSO V3",
+    isTermTier(t) && t.series === "FTSO 2",
 );
 
 function useTermSeries(tiers: Array<BondTier & { kind: "term"; address: `0x${string}` }>) {
@@ -179,22 +179,26 @@ function useTermSeries(tiers: Array<BondTier & { kind: "term"; address: `0x${str
       { address: t.address, abi: termBondAbi, functionName: "mintPrice" as const, chainId: TERM_CHAIN.id },
       { address: t.address, abi: termBondAbi, functionName: "bondExpiry" as const, chainId: TERM_CHAIN.id },
       { address: t.address, abi: termBondAbi, functionName: "mintDeadline" as const, chainId: TERM_CHAIN.id },
+      { address: t.address, abi: termBondAbi, functionName: "saleClosed" as const, chainId: TERM_CHAIN.id },
     ]),
     query: { enabled: tiers.length > 0, refetchInterval: 60_000 },
   });
   let maturity: number | null = null;
   let mintDeadline: number | null = null;
+  let saleClosed = true;
   let anyOpen = false;
   let raisedWei = 0n;
   let capWei = 0n;
   for (let i = 0; data && i < tiers.length; i++) {
-    const open = data[i * 6]?.result as boolean | undefined;
-    const sold = data[i * 6 + 1]?.result as bigint | undefined;
-    const max = data[i * 6 + 2]?.result as bigint | undefined;
-    const price = data[i * 6 + 3]?.result as bigint | undefined;
-    const exp = data[i * 6 + 4]?.result as bigint | undefined;
-    const deadline = data[i * 6 + 5]?.result as bigint | undefined;
+    const open = data[i * 7]?.result as boolean | undefined;
+    const sold = data[i * 7 + 1]?.result as bigint | undefined;
+    const max = data[i * 7 + 2]?.result as bigint | undefined;
+    const price = data[i * 7 + 3]?.result as bigint | undefined;
+    const exp = data[i * 7 + 4]?.result as bigint | undefined;
+    const deadline = data[i * 7 + 5]?.result as bigint | undefined;
+    const tierSaleClosed = data[i * 7 + 6]?.result as boolean | undefined;
     if (open) anyOpen = true;
+    if (tierSaleClosed !== true) saleClosed = false;
     if (sold != null && price != null) raisedWei += sold * price;
     if (max != null && price != null) capWei += max * price;
     if (exp && exp > 0n) maturity = Number(exp);
@@ -207,15 +211,16 @@ function useTermSeries(tiers: Array<BondTier & { kind: "term"; address: `0x${str
     cap: Number(formatEther(capWei)),
     maturity,
     mintDeadline,
+    saleClosed,
   };
 }
 
-/** Live FTSO V2 numbers, read from the three bond contracts. */
+/** Live first-validator term-lot numbers, read from the three bond contracts. */
 export function useStarship2() {
   return useTermSeries(STARSHIP2_TIERS);
 }
 
-/** Live FTSO V3 numbers. With null addresses this makes no network reads. */
-export function useStarship3() {
-  return useTermSeries(STARSHIP3_TIERS);
+/** Live FTSO 2 numbers. With null addresses this makes no network reads. */
+export function useFtso2() {
+  return useTermSeries(FTSO2_TIERS);
 }

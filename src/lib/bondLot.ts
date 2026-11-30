@@ -71,7 +71,7 @@ export const bondLotAbi = [
   },
 ] as const;
 
-/** Minimal ABI for the 12 month FTSO V2 term bond NFT. */
+/** Minimal ABI for the 12 month bonds funding the first validator. */
 export const termBondAbi = [
   {
     type: "function",
@@ -159,7 +159,7 @@ export const termBondAbi = [
   },
 ] as const;
 
-/** Minimal ABI for a FTSO V2 bond vault. */
+/** Minimal ABI for a term-bond vault. */
 export const bondVaultAbi = [
   {
     type: "function",
@@ -205,8 +205,8 @@ export const bondVaultAbi = [
   },
 ] as const;
 
-/** Sale-window delegation rewards paid to FTSO V3 holders in WFLR. */
-export const saleWindowRewardsAbi = [
+/** Sale-window delegation rewards paid to FTSO 2 holders in WFLR. */
+export const ftso2SaleWindowRewardsAbi = [
   {
     type: "function",
     name: "claim",
@@ -375,7 +375,7 @@ export const distributorAbi = [
 export interface BondTier {
   key: string;
   /** FTSO node this tier belongs to. */
-  series: "FTSO V1" | "FTSO V2" | "FTSO V3";
+  series: "FTSO 1" | "FTSO 1 · 12 month bonds" | "FTSO 2";
   /** Share tiers are perpetual; term tiers redeem at maturity. */
   kind?: "share" | "term";
   /** Display name for the tier. */
@@ -425,11 +425,11 @@ export function isTermTier(tier: BondTier): tier is BondTier & { kind: "term" } 
   return tierKind(tier) === "term";
 }
 
-/** The Lot 2 artwork, still used by Lot 3. FTSO V2 had it as a placeholder until its own art. */
+/** The Lot 2 artwork, still used by Lot 3. The first term lot used it until its own art arrived. */
 const LOT2_ART_CID = "bafkreidevzhlpgczv3xt7nksocfigjckrshffwdtwmoejkyrxadkqezxie";
 
 /**
- * FTSO V2 artwork from Whale, pinned on the FlareForward Pinata gateway (2026-09-30).
+ * First-validator term-bond artwork from Whale, pinned on the FlareForward Pinata gateway (2026-09-30).
  * Keep these equal to the `image_ipfs` CIDs in public/bonds/starship2-*.json.
  */
 const STARSHIP2_ART_CID = {
@@ -453,99 +453,102 @@ export function withTermPreview(
 const STARSHIP2_TERM_TIERS: BondTier[] = [
   {
     key: "s2-10k",
-    series: "FTSO V2",
+    series: "FTSO 1 · 12 month bonds",
     kind: "term",
-    name: "FTSO V2 · 10,000 FLR",
+    name: "FTSO 1 · 12 month bond · 10,000 FLR",
     // Deployed 2026-09-30 by the operations Trezor with the Bond Treasury Safe as owner,
     // admin, vault manager and only emergency signer. Addresses copied from the launch tool's
     // verified state, not typed.
     address: "0xe32F7E02475a100C0C22Da26A47b16cb904a770b",
     vault: "0xE4c96479529975a452EDa8e724a8F8DaAA15AeF8",
     distributor: "0x432ebe4Bb53a6f606EA6Ef23d768e449598EcECe",
-    blurb: "A 12 month term bond for the first FTSO V2 tier.",
+    blurb: "A 12 month term bond funding the FTSO 1 validator.",
     imageCid: STARSHIP2_ART_CID["s2-10k"],
     terms: { priceFlr: 10_000, supply: 250, termMonths: 12 },
   },
   {
     key: "s2-50k",
-    series: "FTSO V2",
+    series: "FTSO 1 · 12 month bonds",
     kind: "term",
-    name: "FTSO V2 · 50,000 FLR",
+    name: "FTSO 1 · 12 month bond · 50,000 FLR",
     // Deployed 2026-09-30 by the operations Trezor with the Bond Treasury Safe as owner,
     // admin, vault manager and only emergency signer. Addresses copied from the launch tool's
     // verified state, not typed.
     address: "0x3878b78AfbA836634d76B2905b38d856C07c07ba",
     vault: "0x53ED4c1Db2e66FB1D21b0581f8ddEB880f37bc6A",
     distributor: "0x511F01C8E602b36CAD2C4765e20B97B767FD2214",
-    blurb: "A 12 month term bond for the middle FTSO V2 tier.",
+    blurb: "A 12 month term bond funding the FTSO 1 validator.",
     imageCid: STARSHIP2_ART_CID["s2-50k"],
     terms: { priceFlr: 50_000, supply: 50, termMonths: 12 },
   },
   {
     key: "s2-100k",
-    series: "FTSO V2",
+    series: "FTSO 1 · 12 month bonds",
     kind: "term",
-    name: "FTSO V2 · 100,000 FLR",
+    name: "FTSO 1 · 12 month bond · 100,000 FLR",
     // Deployed 2026-09-30 by the operations Trezor with the Bond Treasury Safe as owner,
     // admin, vault manager and only emergency signer. Addresses copied from the launch tool's
     // verified state, not typed.
     address: "0x378564Fb9c045E3D7F2AF7440708c95C46F3e738",
     vault: "0xD4b275C1FBE7f45c949B36ad77e4e2F798Eaa409",
     distributor: "0x88f0090D2903Ad7009E6a191F1aE9d8a51d6831F",
-    blurb: "A 12 month term bond for the largest FTSO V2 tier.",
+    blurb: "A 12 month term bond funding the FTSO 1 validator.",
     imageCid: STARSHIP2_ART_CID["s2-100k"],
     terms: { priceFlr: 100_000, supply: 50, termMonths: 12 },
   },
 ];
 
 /**
- * FTSO V3 is invisible until its three bond addresses are populated. The V2
- * artwork remains in use until the final V3 photographs are delivered.
+ * FTSO 2 is invisible until its three bond addresses are populated. The prior
+ * term-lot artwork remains in use until the final FTSO 2 photographs arrive.
  */
-export const FTSO_V3_TERM_TIERS: BondTier[] = [
+export const FTSO2_TERM_TIERS: BondTier[] = [
   {
-    key: "v3-10k",
-    series: "FTSO V3",
+    key: "f2-10k",
+    series: "FTSO 2",
     kind: "term",
-    name: "FTSO V3 · 10,000 FLR",
+    name: "FTSO 2 · 10,000 FLR",
     address: null,
     vault: null,
     distributor: null,
-    blurb: "A 12 month FTSO V3 term bond.",
+    blurb: "A 12 month bond funding the FTSO 2 validator.",
     imageCid: STARSHIP2_ART_CID["s2-10k"],
     terms: { priceFlr: 10_000, supply: 250, termMonths: 12 },
   },
   {
-    key: "v3-50k",
-    series: "FTSO V3",
+    key: "f2-50k",
+    series: "FTSO 2",
     kind: "term",
-    name: "FTSO V3 · 50,000 FLR",
+    name: "FTSO 2 · 50,000 FLR",
     address: null,
     vault: null,
     distributor: null,
-    blurb: "A 12 month FTSO V3 term bond.",
+    blurb: "A 12 month bond funding the FTSO 2 validator.",
     imageCid: STARSHIP2_ART_CID["s2-50k"],
     terms: { priceFlr: 50_000, supply: 50, termMonths: 12 },
   },
   {
-    key: "v3-100k",
-    series: "FTSO V3",
+    key: "f2-100k",
+    series: "FTSO 2",
     kind: "term",
-    name: "FTSO V3 · 100,000 FLR",
+    name: "FTSO 2 · 100,000 FLR",
     address: null,
     vault: null,
     distributor: null,
-    blurb: "A 12 month FTSO V3 term bond.",
+    blurb: "A 12 month bond funding the FTSO 2 validator.",
     imageCid: STARSHIP2_ART_CID["s2-100k"],
     terms: { priceFlr: 100_000, supply: 50, termMonths: 12 },
   },
 ];
 
 /** Launch-day address. TERM_PREVIEW may override it only in local development. */
-const FTSO_V3_SALE_WINDOW_REWARDS_DEPLOYMENT: `0x${string}` | null = null;
+const FTSO2_SALE_WINDOW_REWARDS_DEPLOYMENT: `0x${string}` | null = null;
 
-export const SALE_WINDOW_REWARDS_ADDRESS: `0x${string}` | null =
-  TERM_PREVIEW?.saleWindowRewards ?? FTSO_V3_SALE_WINDOW_REWARDS_DEPLOYMENT;
+export const FTSO2_SALE_WINDOW_REWARDS_ADDRESS: `0x${string}` | null =
+  TERM_PREVIEW?.saleWindowRewards ?? FTSO2_SALE_WINDOW_REWARDS_DEPLOYMENT;
+
+/** Set to the goal-reached time plus 24 hours when the FTSO 2 goal is met. */
+export const FTSO2_LAUNCH_AT: number | null = null;
 
 /**
  * Current lot. Tier addresses stay null until deploy — the page renders the
@@ -556,11 +559,11 @@ export const SALE_WINDOW_REWARDS_ADDRESS: `0x${string}` | null =
  * launch time, not before.
  */
 export const CURRENT_LOT: BondLotConfig = {
-  label: "FTSO V1 and 2",
+  label: "FTSO 1 and 2",
   tiers: [
     {
       key: "tier-a",
-      series: "FTSO V1",
+      series: "FTSO 1",
       kind: "share",
       name: "Lot 1 · 10,000 FLR",
       address: "0x697e2ece036253afb08ee35cb1bcb83fec361736",
@@ -572,7 +575,7 @@ export const CURRENT_LOT: BondLotConfig = {
     },
     {
       key: "tier-b",
-      series: "FTSO V1",
+      series: "FTSO 1",
       kind: "share",
       name: "Lot 1 · 2,500 FLR",
       address: "0xbfa14e5949eae2180af20bb30511d9023c67daf9",
@@ -586,7 +589,7 @@ export const CURRENT_LOT: BondLotConfig = {
       // Same contract code and terms shape; its own collection and, after close,
       // its own distributor. Address lands here the moment it is deployed.
       key: "lot2-10k",
-      series: "FTSO V1",
+      series: "FTSO 1",
       kind: "share",
       name: "Lot 2 · 10,000 FLR",
       address: "0xd7b8d7f436b4b30b94a12457615f872dc4d5895a",
@@ -602,7 +605,7 @@ export const CURRENT_LOT: BondLotConfig = {
       // THE BOND TREASURY SAFE FROM ITS FIRST BLOCK — unlike Lots 1 and 2,
       // there was never a window in which a single key controlled it.
       key: "lot3-1m",
-      series: "FTSO V1",
+      series: "FTSO 1",
       kind: "share",
       name: "Lot 3 · 1,000,000 FLR",
       address: "0xf963b3d02d5b17f87a2caac6f6a388841cd58da6",
@@ -612,27 +615,27 @@ export const CURRENT_LOT: BondLotConfig = {
       imageCid: "bafybeidn5n7ltt5qbaka3rjrzw6g3udwmqtracvnncqvudh2uhcgg4wgei",
     },
     ...STARSHIP2_TERM_TIERS.map((tier) => withTermPreview(tier)),
-    ...FTSO_V3_TERM_TIERS.map((tier) => withTermPreview(tier)),
+    ...FTSO2_TERM_TIERS.map((tier) => withTermPreview(tier)),
   ],
 };
 
 /**
- * The sole source for visitor-facing tier lists. V3 turns on as one unit only
+ * The sole source for visitor-facing tier lists. FTSO 2 turns on as one unit only
  * after all three bonds, all three vaults, and its rewards contract are set.
  */
 export function visitorBondTiers(
   tiers: BondTier[],
   saleWindowRewardsAddress: `0x${string}` | null | undefined =
-    SALE_WINDOW_REWARDS_ADDRESS,
+    FTSO2_SALE_WINDOW_REWARDS_ADDRESS,
 ): Array<BondTier & { address: `0x${string}` }> {
-  const v3Tiers = tiers.filter((tier) => tier.series === "FTSO V3");
-  const v3Ready =
+  const ftso2Tiers = tiers.filter((tier) => tier.series === "FTSO 2");
+  const ftso2Ready =
     !!saleWindowRewardsAddress &&
-    v3Tiers.length === 3 &&
-    v3Tiers.every((tier) => !!tier.address && !!tier.vault);
+    ftso2Tiers.length === 3 &&
+    ftso2Tiers.every((tier) => !!tier.address && !!tier.vault);
   return tiers.filter(
     (tier): tier is BondTier & { address: `0x${string}` } =>
-      !!tier.address && (tier.series !== "FTSO V3" || v3Ready),
+      !!tier.address && (tier.series !== "FTSO 2" || ftso2Ready),
   );
 }
 

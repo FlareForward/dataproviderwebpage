@@ -17,11 +17,14 @@ import { EXPLORER_URL, TERM_CHAIN } from "../lib/flare";
 import { TERM_PREVIEW } from "../lib/termPreview";
 import { FTSO_V2_GOAL_FLR, FTSO_V2_LAUNCH_FLR, STARSHIP2_INTRO } from "../lib/starship2Copy";
 import {
-  FTSO_V3_BOND_REWARDS_COPY,
-  FTSO_V3_DELEGATION_COPY,
-  FTSO_V3_GOAL_FLR,
-  FTSO_V3_SNAPSHOT_COPY,
-} from "../lib/ftsoV3Copy";
+  FTSO2_BOND_REWARDS_COPY,
+  FTSO2_DELEGATION_COPY,
+  FTSO2_GOAL_COPY,
+  FTSO2_GOAL_FLR,
+  FTSO2_GOAL_WINDOW_COPY,
+  FTSO2_SNAPSHOT_COPY,
+} from "../lib/ftso2Copy";
+import { Ftso2LaunchNotice } from "./components/Ftso2LaunchNotice";
 import { Gem, Activity, HeartHandshake, FileText, ExternalLink, ChevronDown } from "lucide-react";
 import { useBondApy } from "../hooks/useBondApy";
 import { fmtPct } from "../lib/rewards";
@@ -148,12 +151,18 @@ function useTierStatuses(tiers: BondTier[]) {
 }
 
 /**
- * FTSO V2 as a series: whether any tier is selling right now, and the FLR
+ * A term series: whether any tier is selling right now, whether every sale is
+ * closed on chain, its latest deadline, and the FLR
  * raised so far (bonds sold x mint price, summed over the tiers). Read from
  * the tier contracts; wagmi dedupes these against MintTermLot's own calls.
  * Both are null until measured, so the bar never shows a figure it has not read.
  */
-function useTermSeries(termTiers: BondTier[]): { selling: boolean | null; raisedWei: bigint | null } {
+function useTermSeries(termTiers: BondTier[]): {
+  selling: boolean | null;
+  raisedWei: bigint | null;
+  saleClosed: boolean;
+  mintDeadline: number | null;
+} {
   const contracts = useMemo(
     () =>
       termTiers
@@ -166,6 +175,7 @@ function useTermSeries(termTiers: BondTier[]): { selling: boolean | null; raised
             { ...contract, functionName: "isMintOpen" as const },
             { ...contract, functionName: "saleClosed" as const },
             { ...contract, functionName: "mintPrice" as const },
+            { ...contract, functionName: "mintDeadline" as const },
           ];
         }),
     [termTiers],
@@ -176,25 +186,34 @@ function useTermSeries(termTiers: BondTier[]): { selling: boolean | null; raised
     query: { enabled: contracts.length > 0, refetchInterval: 30_000 },
   });
 
-  if (contracts.length === 0) return { selling: false, raisedWei: 0n };
-  if (isLoading || !data) return { selling: null, raisedWei: null };
+  if (contracts.length === 0) {
+    return { selling: false, raisedWei: 0n, saleClosed: false, mintDeadline: null };
+  }
+  if (isLoading || !data) {
+    return { selling: null, raisedWei: null, saleClosed: false, mintDeadline: null };
+  }
   let selling = false;
+  let allSalesClosed = true;
+  let mintDeadline: number | null = null;
   let raisedWei: bigint | null = 0n;
-  for (let i = 0; i < data.length; i += 5) {
+  for (let i = 0; i < data.length; i += 6) {
     const maxSupply = data[i]?.result as bigint | undefined;
     const sold = data[i + 1]?.result as bigint | undefined;
     const mintOpen = data[i + 2]?.result as boolean | undefined;
-    const saleClosed = data[i + 3]?.result as boolean | undefined;
+    const tierSaleClosed = data[i + 3]?.result as boolean | undefined;
     const price = data[i + 4]?.result as bigint | undefined;
     const soldOut = maxSupply != null && sold != null && sold >= maxSupply;
-    if (mintOpen === true && saleClosed !== true && !soldOut) selling = true;
+    if (mintOpen === true && tierSaleClosed !== true && !soldOut) selling = true;
+    if (tierSaleClosed !== true) allSalesClosed = false;
+    const deadline = data[i + 5]?.result as bigint | undefined;
+    if (deadline && deadline > 0n) mintDeadline = Number(deadline);
     raisedWei = raisedWei != null && sold != null && price != null ? raisedWei + sold * price : null;
   }
-  return { selling, raisedWei };
+  return { selling, raisedWei, saleClosed: allSalesClosed, mintDeadline };
 }
 
 /**
- * Raise progress on the FTSO V2 bar (operator 2026-10-23): the 10M goal, what
+ * Raise progress on the first-validator term-lot bar (operator 2026-10-23): the 10M goal, what
  * is raised so far, and the 3M mark where the new validator launches. The goal
  * matches the three tiers sold out; the launch mark is a FlareForward call,
  * not a contract value, so it lives in starship2Copy.
@@ -235,7 +254,7 @@ function RaiseProgress({ raisedWei, closed }: { raisedWei: bigint | null; closed
       <span
         className="relative mt-2 block h-2 rounded-full bg-white/10"
         role="progressbar"
-        aria-label="FTSO V2 raised toward the goal"
+        aria-label="FTSO 1 12 month bonds raised toward the goal"
         aria-valuemin={0}
         aria-valuemax={Number(FTSO_V2_GOAL_FLR)}
         aria-valuenow={Number(raised / WEI)}
@@ -257,58 +276,81 @@ function RaiseProgress({ raisedWei, closed }: { raisedWei: bigint | null; closed
       </span>
       <span className="mt-1 block text-xs leading-snug text-[#8FA0B8]">
         {launched
-          ? `${flr(launch)} FLR reached, the launch amount for the new FlareForward validator. The raise continues to the ${flr(goal)} FLR goal.`
-          : `The new FlareForward validator launches the moment we reach ${flr(launch)} FLR.`}
+          ? `${flr(launch)} FLR reached, the launch amount for the FTSO 1 validator. The raise continues to the ${flr(goal)} FLR goal.`
+          : `The FTSO 1 validator launches the moment we reach ${flr(launch)} FLR.`}
       </span>
     </span>
   );
 }
 
-function V3RaiseProgress({ raisedWei, closed }: { raisedWei: bigint | null; closed: boolean }) {
+function Ftso2RaiseProgress({
+  raisedWei,
+  saleClosed,
+  mintDeadline,
+}: {
+  raisedWei: bigint | null;
+  saleClosed: boolean;
+  mintDeadline: number | null;
+}) {
   const WEI = 10n ** 18n;
-  const goal = FTSO_V3_GOAL_FLR * WEI;
+  const goal = FTSO2_GOAL_FLR * WEI;
   const raised = raisedWei ?? 0n;
   const progress = Math.min(100, Number((raised * 10000n) / goal) / 100);
   const flr = (wei: bigint) => (wei / WEI).toLocaleString("en-US");
+  const latestClose = mintDeadline
+    ? new Date(mintDeadline * 1000).toLocaleDateString(undefined, {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+      })
+    : null;
 
-  if (closed) {
+  if (saleClosed) {
     return (
-      <span className="flex items-baseline justify-end gap-2 text-xs">
+      <div className="flex items-baseline justify-end gap-2 text-xs">
         <span className="uppercase tracking-wide text-[#8FA0B8]">Raised</span>
         <span className="text-sm font-semibold tabular-nums text-[#FAFAFA]">
           {raisedWei == null ? "-" : flr(raised)} FLR
         </span>
-      </span>
+      </div>
     );
   }
 
   return (
-    <span className="block">
-      <span className="flex items-baseline justify-between gap-3 text-xs">
+    <div>
+      <div className="flex items-baseline justify-between gap-3 text-xs">
         <span className="uppercase tracking-wide text-[#8FA0B8]">Raise goal</span>
         <span className="tabular-nums text-[#8FA0B8]">
           <span className="text-sm font-semibold text-[#FAFAFA]">
-            {FTSO_V3_GOAL_FLR.toLocaleString("en-US")} FLR
+            {FTSO2_GOAL_FLR.toLocaleString("en-US")} FLR
           </span>
         </span>
-      </span>
-      <span
-        className="relative mt-2 block h-2 rounded-full bg-white/10"
+      </div>
+      <div
+        className="relative mt-2 h-2 rounded-full bg-white/10"
         role="progressbar"
-        aria-label="FTSO V3 raised toward the goal"
+        aria-label="FTSO 2 raised toward the goal"
         aria-valuemin={0}
-        aria-valuemax={Number(FTSO_V3_GOAL_FLR)}
+        aria-valuemax={Number(FTSO2_GOAL_FLR)}
         aria-valuenow={Number(raised / WEI)}
       >
         <span
           className="block h-full rounded-full bg-gradient-to-r from-[#EE1A58] to-[#E85A95] transition-[width] duration-700 motion-reduce:transition-none"
           style={{ width: `${progress}%`, minWidth: raised > 0n ? "0.5rem" : undefined }}
         />
-      </span>
-      <span className="mt-2 block text-xs leading-snug text-[#8FA0B8]">
+      </div>
+      <p className="mt-2 text-xs leading-snug text-[#8FA0B8]">
         {raisedWei == null ? "Reading amount raised." : `${flr(raised)} FLR raised.`}
-      </span>
-    </span>
+      </p>
+      <div className="mt-3 space-y-1.5 text-xs leading-snug text-[#FAFAFA]/90">
+        <p>{FTSO2_GOAL_COPY}</p>
+        <p>{FTSO2_GOAL_WINDOW_COPY}</p>
+        <Ftso2LaunchNotice saleClosed={saleClosed} />
+        {latestClose && (
+          <p className="text-[11px] text-[#8FA0B8]">Latest the sale can close: {latestClose}.</p>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -343,13 +385,13 @@ function TermSeriesSection({
   series,
   tiers,
 }: {
-  series: "FTSO V2" | "FTSO V3";
+  series: "FTSO 1 · 12 month bonds" | "FTSO 2";
   tiers: BondTier[];
 }) {
   const [choice, setChoice] = useState<boolean | null>(null);
-  const { selling, raisedWei } = useTermSeries(tiers);
+  const { selling, raisedWei, saleClosed, mintDeadline } = useTermSeries(tiers);
   const open = choice ?? selling === true;
-  const titleId = series === "FTSO V2" ? "starship2-title" : "ftso-v3-title";
+  const titleId = series === "FTSO 2" ? "ftso2-title" : "first-term-lot-title";
 
   if (tiers.length === 0) return null;
 
@@ -365,7 +407,7 @@ function TermSeriesSection({
           <span>
             <span className="flex flex-wrap items-center gap-2.5">
               <span id={titleId} className="text-xl font-semibold">{series}</span>
-              <SeriesState open={selling} rose={series === "FTSO V3"} />
+              <SeriesState open={selling} rose={series === "FTSO 2"} />
             </span>
             <span className="mt-0.5 block text-sm text-[#8FA0B8]">
               {tiers.length} {tiers.length === 1 ? "tier" : "tiers"}
@@ -377,13 +419,17 @@ function TermSeriesSection({
             </span>
           )}
         </span>
-        <span className="order-3 w-full sm:order-none sm:ml-auto sm:w-[min(360px,34%)] sm:min-w-[260px]">
-          {series === "FTSO V3" ? (
-            <V3RaiseProgress raisedWei={raisedWei} closed={selling === false} />
+        <div className="order-3 w-full sm:order-none sm:ml-auto sm:w-[min(420px,42%)] sm:min-w-[280px]">
+          {series === "FTSO 2" ? (
+            <Ftso2RaiseProgress
+              raisedWei={raisedWei}
+              saleClosed={saleClosed}
+              mintDeadline={mintDeadline}
+            />
           ) : (
             <RaiseProgress raisedWei={raisedWei} closed={selling === false} />
           )}
-        </span>
+        </div>
         <ChevronDown
           className={`order-2 transition-transform motion-reduce:transition-none sm:order-none ${open ? "rotate-180" : ""}`}
           size={18}
@@ -391,11 +437,11 @@ function TermSeriesSection({
       </button>
       {open && (
         <div className="mt-3">
-          {series === "FTSO V3" ? (
+          {series === "FTSO 2" ? (
             <div className="max-w-3xl space-y-2 text-sm leading-relaxed text-[#8FA0B8]">
-              <p>{FTSO_V3_DELEGATION_COPY}</p>
-              <p>{FTSO_V3_BOND_REWARDS_COPY}</p>
-              <p>{FTSO_V3_SNAPSHOT_COPY}</p>
+              <p>{FTSO2_DELEGATION_COPY}</p>
+              <p>{FTSO2_BOND_REWARDS_COPY}</p>
+              <p>{FTSO2_SNAPSHOT_COPY}</p>
               <Link to="/nft/redeem" className="inline-block font-medium text-[#E85A95] hover:underline">
                 How redemption works
               </Link>
@@ -464,8 +510,10 @@ function Lots({
   const statusFor = (tier: BondTier): TierStatus =>
     statuses.find((s) => s.key === tier.key) ?? { key: tier.key, address: tier.address };
 
-  const v2Tiers = tiers.filter((tier) => isTermTier(tier) && tier.series === "FTSO V2");
-  const v3Tiers = tiers.filter((tier) => isTermTier(tier) && tier.series === "FTSO V3");
+  const ftso1TermTiers = tiers.filter(
+    (tier) => isTermTier(tier) && tier.series === "FTSO 1 · 12 month bonds",
+  );
+  const ftso2Tiers = tiers.filter((tier) => isTermTier(tier) && tier.series === "FTSO 2");
   const shareTiers = tiers.filter(isShareTier);
   const openTiers = shareTiers.filter((t) => t.address && isOpen(statusFor(t)));
   const closedTiers = shareTiers.filter((t) => t.address && !isOpen(statusFor(t)));
@@ -490,7 +538,7 @@ function Lots({
         >
           <span>
             <span className="flex flex-wrap items-center gap-2.5">
-              <span id="starship1-title" className="text-xl font-semibold">FTSO V1</span>
+              <span id="starship1-title" className="text-xl font-semibold">FTSO 1</span>
               <SeriesState open={v1Selling} />
             </span>
             <span className="mt-0.5 block text-sm text-[#8FA0B8]">
@@ -565,8 +613,8 @@ function Lots({
         )}
       </section>
 
-      <TermSeriesSection series="FTSO V2" tiers={v2Tiers} />
-      <TermSeriesSection series="FTSO V3" tiers={v3Tiers} />
+      <TermSeriesSection series="FTSO 1 · 12 month bonds" tiers={ftso1TermTiers} />
+      <TermSeriesSection series="FTSO 2" tiers={ftso2Tiers} />
     </>
   );
 }
@@ -607,7 +655,7 @@ function TierOffer({
 export default function NftRewards() {
   const { tiers, preview } = useDisplayedLot();
   const shareTiers = useMemo(() => tiers.filter(isShareTier), [tiers]);
-  const hasV3 = tiers.some((tier) => tier.series === "FTSO V3");
+  const hasFtso2 = tiers.some((tier) => tier.series === "FTSO 2");
   const { statuses, statusLoading } = useTierStatuses(shareTiers);
 
   return (
@@ -618,9 +666,9 @@ export default function NftRewards() {
           <h1 className="text-2xl font-bold tracking-tight">FlareForward Bonds</h1>
         </div>
         <p className="mt-3 text-lg leading-relaxed text-[#FAFAFA]/90">
-          {hasV3
-            ? "FTSO V1 bonds are perpetual shares of holder distributions. FTSO V2 and V3 bonds have a 12 month term, earn bond rewards once staked to the validator, and redeem through their tier vault after maturity."
-            : "FTSO V1 bonds are perpetual shares of holder distributions. FTSO V2 bonds are bonded to the FlareForward validator, pay rewards every two weeks that you claim on the bonds page, and redeem through their tier vault after their 12 month term."}
+          {hasFtso2
+            ? "FTSO 1 bonds are perpetual shares of holder distributions. FTSO 1 · 12 month bonds fund the FTSO 1 validator. FTSO 2 bonds fund the second validator. Both term lots earn bond rewards once staked and redeem through their tier vault after maturity."
+            : "FTSO 1 bonds are perpetual shares of holder distributions. FTSO 1 · 12 month bonds are bonded to the FTSO 1 validator, pay rewards every two weeks that you claim on the bonds page, and redeem through their tier vault after maturity."}
         </p>
       </div>
 
