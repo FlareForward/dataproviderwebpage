@@ -439,6 +439,17 @@ const STARSHIP2_ART_CID = {
   "s2-100k": "bafybeibtowcpvbaa3avnzdyy52hbauk77w4s2htccbzvr72hqxe35x4gju", // 005, underwater whale
 } as const;
 
+/**
+ * FTSO 2 artwork from Whale, pinned on the FlareForward Pinata gateway (2026-12-02).
+ * Keep these equal to the `image_ipfs` CIDs in public/bonds/ftso-2-*.json.
+ */
+const FTSO2_ART_CID = {
+  // In Whale's numbering order: 007, 008, 009 from the smallest tier up.
+  "f2-10k": "bafkreigyothito7uzsumiz5mj2e3nncxo7ovtxvzq6jeoioim7es5uuokm", // 007, dolphin pod
+  "f2-50k": "bafkreia5ubpok3wg4rytyfo7i3k4tujvuluwtrvz64w73b7s6wpri2wrya", // 008, four whales surfacing
+  "f2-100k": "bafkreiaaiemhn45dnmrqi3de7d33iet2ygczu5lbpuiwduc2shdyi73cda", // 009, whale breaching
+} as const;
+
 export function withTermPreview(
   tier: BondTier,
   preview: TermPreviewConfig | null = TERM_PREVIEW,
@@ -499,8 +510,7 @@ const STARSHIP2_TERM_TIERS: BondTier[] = [
 ];
 
 /**
- * FTSO 2 is invisible until its three bond addresses are populated. The prior
- * term-lot artwork remains in use until the final FTSO 2 photographs arrive.
+ * FTSO 2 is invisible until its three bond addresses are populated.
  */
 export const FTSO2_TERM_TIERS: BondTier[] = [
   {
@@ -512,7 +522,7 @@ export const FTSO2_TERM_TIERS: BondTier[] = [
     vault: "0x16524CCe72d0796E5Ec44dE31e289741146BE44F",
     distributor: null,
     blurb: "A 12 month bond funding the FTSO 2 validator.",
-    imageCid: STARSHIP2_ART_CID["s2-10k"],
+    imageCid: FTSO2_ART_CID["f2-10k"],
     terms: { priceFlr: 10_000, supply: 250, termMonths: 12 },
   },
   {
@@ -524,7 +534,7 @@ export const FTSO2_TERM_TIERS: BondTier[] = [
     vault: "0xf7b306690bAAffe335Ca4D47F5Bb1b98b6ff6a24",
     distributor: null,
     blurb: "A 12 month bond funding the FTSO 2 validator.",
-    imageCid: STARSHIP2_ART_CID["s2-50k"],
+    imageCid: FTSO2_ART_CID["f2-50k"],
     terms: { priceFlr: 50_000, supply: 50, termMonths: 12 },
   },
   {
@@ -536,7 +546,7 @@ export const FTSO2_TERM_TIERS: BondTier[] = [
     vault: "0x6C671bA305785e01eab64DF24942fe0a6A0D60A1",
     distributor: null,
     blurb: "A 12 month bond funding the FTSO 2 validator.",
-    imageCid: STARSHIP2_ART_CID["s2-100k"],
+    imageCid: FTSO2_ART_CID["f2-100k"],
     terms: { priceFlr: 100_000, supply: 50, termMonths: 12 },
   },
 ];
