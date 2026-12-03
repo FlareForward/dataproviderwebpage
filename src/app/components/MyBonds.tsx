@@ -18,7 +18,7 @@ import { TERM_CHAIN } from "../../lib/flare";
 import type { BondClaimTier, ClaimPhase } from "../../hooks/useBondClaims";
 import type { SaleWindowRewardTier } from "../../hooks/useSaleWindowRewards";
 import type { EarnedBondLot } from "../../hooks/useEarned";
-import { fmtDate as fmtPayoutDate, fmtPct } from "../../lib/rewards";
+import { bondRewardStatus, fmtDate as fmtPayoutDate, fmtPct } from "../../lib/rewards";
 
 /**
  * "Your bonds" — the holder's own tokens, read STRAIGHT FROM THE CONTRACT.
@@ -265,6 +265,7 @@ export function MyBonds({
     loadingBalances || loadingIds || loadingTermBalances || loadingTermIds || loadingTermMaturities;
   const totalHeld = held.length + termHeld.length;
   const busy = claimPhase === "processing" || claimPhase === "claiming";
+  const nowMs = Date.now();
 
   if (LIVE_SHARE_TIERS.length === 0 && LIVE_TERM_TIERS.length === 0) return null;
 
@@ -338,6 +339,7 @@ export function MyBonds({
               const unclaimedWei =
                 (payoutReward?.claimableWei ?? 0n) + (saleWindowReward?.claimableWei ?? 0n);
               const hasUnclaimed = !rewardsLoading && unclaimedWei > 0n;
+              const status = bondRewardStatus(g.tier, hasUnclaimed, nowMs);
               return (
                 <Link key={g.tier.key} to="/nft/redeem" className="asset-tile p-0 text-left">
                   <div className={`relative${g.tokenIds.length > 1 ? " pt-2" : ""}`}>
@@ -368,8 +370,12 @@ export function MyBonds({
                       </span>
                     </p>
                     <p className="mt-2 text-sm text-[#8FA0B8]">Matures {fmtDate(g.maturity)}</p>
-                    <span className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-[#E85A95]">
-                      Redeem after maturity
+                    <span
+                      className={`mt-3 inline-flex items-center gap-1 text-xs font-medium ${
+                        hasUnclaimed ? "text-[#5BD69A]" : "text-[#8FA0B8]"
+                      }`}
+                    >
+                      {status}
                     </span>
                   </div>
                 </Link>

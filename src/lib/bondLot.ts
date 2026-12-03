@@ -376,6 +376,8 @@ export interface BondTier {
   key: string;
   /** FTSO node this tier belongs to. */
   series: "FTSO 1" | "FTSO 1 · 12 month bonds" | "FTSO 2";
+  /** First reward epoch whose payout includes this tier. */
+  firstPaidEpoch?: number;
   /** Share tiers are perpetual; term tiers redeem at maturity. */
   kind?: "share" | "term";
   /** Display name for the tier. */
@@ -465,6 +467,7 @@ const STARSHIP2_TERM_TIERS: BondTier[] = [
   {
     key: "s2-10k",
     series: "FTSO 1 · 12 month bonds",
+    firstPaidEpoch: 455,
     kind: "term",
     name: "FTSO 1 · 12 month bond · 10,000 FLR",
     // Deployed 2026-09-30 by the operations Trezor with the Bond Treasury Safe as owner,
@@ -480,6 +483,7 @@ const STARSHIP2_TERM_TIERS: BondTier[] = [
   {
     key: "s2-50k",
     series: "FTSO 1 · 12 month bonds",
+    firstPaidEpoch: 455,
     kind: "term",
     name: "FTSO 1 · 12 month bond · 50,000 FLR",
     // Deployed 2026-09-30 by the operations Trezor with the Bond Treasury Safe as owner,
@@ -495,6 +499,7 @@ const STARSHIP2_TERM_TIERS: BondTier[] = [
   {
     key: "s2-100k",
     series: "FTSO 1 · 12 month bonds",
+    firstPaidEpoch: 455,
     kind: "term",
     name: "FTSO 1 · 12 month bond · 100,000 FLR",
     // Deployed 2026-09-30 by the operations Trezor with the Bond Treasury Safe as owner,
