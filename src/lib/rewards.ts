@@ -74,6 +74,67 @@ export interface RewardsData {
   delegators: PChainDelegator[];
 }
 
+const FLARE_REWARD_EPOCH_ZERO_START_TS = 1_658_430_000;
+const FLARE_REWARD_EPOCH_SECONDS = 302_400;
+const FIRST_PAYOUT_WINDOW_START_HOURS = 11;
+const FIRST_PAYOUT_WINDOW_END_HOURS = 31;
+const FTSO_2_TIER_KEYS = new Set(["f2-10k", "f2-50k", "f2-100k"]);
+
+/** Unix timestamp, in seconds, when a Flare mainnet reward epoch ends. */
+export function epochEndTs(epoch: number): number {
+  return FLARE_REWARD_EPOCH_ZERO_START_TS + (epoch + 1) * FLARE_REWARD_EPOCH_SECONDS;
+}
+
+type BondRewardStatusTier = {
+  key: string;
+  firstPaidEpoch?: number;
+};
+
+function payoutDateLabel(date: Date): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  }).formatToParts(date);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((candidate) => candidate.type === type)?.value ?? "";
+  return `${part("weekday")} ${part("month")} ${part("day")}`;
+}
+
+function sameLocalDate(a: Date, b: Date): boolean {
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
+}
+
+/** Holder-facing reward state for one tier card, in display-priority order. */
+export function bondRewardStatus(
+  tier: BondRewardStatusTier,
+  hasUnclaimed: boolean,
+  nowMs: number,
+): string {
+  if (hasUnclaimed) return "Ready to claim";
+
+  if (tier.firstPaidEpoch != null) {
+    const endMs = epochEndTs(tier.firstPaidEpoch) * 1_000;
+    const payoutStart = new Date(endMs + FIRST_PAYOUT_WINDOW_START_HOURS * 3_600_000);
+    const payoutEnd = new Date(endMs + FIRST_PAYOUT_WINDOW_END_HOURS * 3_600_000);
+
+    if (nowMs < payoutEnd.getTime()) {
+      const dateRange = sameLocalDate(payoutStart, payoutEnd)
+        ? payoutDateLabel(payoutStart)
+        : `${payoutDateLabel(payoutStart)}–${payoutDateLabel(payoutEnd)}`;
+      return `First payout expected ${dateRange}`;
+    }
+  } else if (FTSO_2_TIER_KEYS.has(tier.key)) {
+    return "Rewards start the reward period after you mint";
+  }
+
+  return "Earning rewards every 3.5 days";
+}
+
 /**
  * The one way this site turns wei into an FLR label. TRUNCATING, not rounding.
  *

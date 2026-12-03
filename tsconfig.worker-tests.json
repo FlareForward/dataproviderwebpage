@@ -21,6 +21,8 @@
     "src/lib/saleWindowRewards.ts",
     "src/lib/ftso2Copy.ts",
     "src/lib/bondApy.ts",
+    "src/lib/rewards.ts",
+    "worker/bondPayoutStatus.test.ts",
     "worker/bondApy.test.ts",
     "worker/fspRewards.test.ts",
     "worker/index.ts",
