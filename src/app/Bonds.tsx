@@ -10,6 +10,7 @@ import { useEarned } from "../hooks/useEarned";
 import { useBondClaims } from "../hooks/useBondClaims";
 import { useSaleWindowRewards } from "../hooks/useSaleWindowRewards";
 import { useBondApy } from "../hooks/useBondApy";
+import { useBondHoldings } from "../hooks/useBondHoldings";
 import { shortAddress } from "../lib/flare";
 import { fmtPct, fmtFlrWei } from "../lib/rewards";
 import { BondRewardHistory } from "./components/RewardHistory";
@@ -36,6 +37,7 @@ export default function Bonds() {
   const claims = useBondClaims(viewedAddress);
   const saleWindow = useSaleWindowRewards(viewedAddress);
   const bondApy = useBondApy();
+  const holdings = useBondHoldings(viewedAddress);
   const lifetimeWei = useMemo(
     // "Claimed plus currently claimable": sale-window rewards waiting to be claimed count too,
     // so this figure never reads below the "Ready to claim" line beside it.
@@ -203,9 +205,27 @@ export default function Bonds() {
           <>
             <section className="glass-card p-5 sm:p-6">
               <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-col gap-5 lg:flex-row lg:gap-10">
                 <div>
+                  <p className="text-xs uppercase tracking-wider text-[#8FA0B8]">In your NFTs</p>
+                  <p className="mt-1 whitespace-nowrap text-4xl font-semibold tabular-nums text-[#FAFAFA] sm:text-5xl">
+                    {holdings.isLoading ? "-" : fmtFlrWei(holdings.principalWei, 0)}{" "}
+                    <span className="text-lg font-medium text-[#8FA0B8]">FLR</span>
+                  </p>
+                  <p className="mt-2 text-xs text-[#8FA0B8]">
+                    {holdings.isLoading
+                      ? "Reading your bonds"
+                      : holdings.count === 0
+                        ? "No bonds in this wallet"
+                        : `${holdings.count.toLocaleString()} NFT${holdings.count === 1 ? "" : "s"} across ${holdings.lots} lot${holdings.lots === 1 ? "" : "s"}, at what each one cost`}
+                  </p>
+                  {!holdings.isLoading && !holdings.complete && (
+                    <p className="mt-1 text-xs text-[#8FA0B8]">Some lots did not load. Refresh to retry.</p>
+                  )}
+                </div>
+                <div className="border-t border-white/10 pt-5 lg:border-l lg:border-t-0 lg:pl-10 lg:pt-0">
                   <p className="text-xs uppercase tracking-wider text-[#8FA0B8]">Earned</p>
-                  <p className="mt-1 text-4xl font-semibold tabular-nums text-[#FAFAFA] sm:text-5xl">
+                  <p className="mt-1 whitespace-nowrap text-4xl font-semibold tabular-nums text-[#FAFAFA] sm:text-5xl">
                     {claims.isLoading ? "-" : fmtFlrWei(lifetimeWei, 2)}{" "}
                     <span className="text-lg font-medium text-[#8FA0B8]">FLR</span>
                   </p>
@@ -213,6 +233,7 @@ export default function Bonds() {
                   <p className="mt-3 text-sm text-emerald-400">
                     {fmtPct(bondApy.apyPct)} APY so far, from real payouts
                   </p>
+                </div>
                 </div>
                 <div className="sm:text-right">
                   <Button
