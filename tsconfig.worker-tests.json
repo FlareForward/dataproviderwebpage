@@ -22,6 +22,8 @@
     "src/lib/ftso2Copy.ts",
     "src/lib/bondApy.ts",
     "src/lib/rewards.ts",
+    "src/lib/bondHoldings.ts",
+    "worker/bondHoldings.test.ts",
     "worker/bondPayoutStatus.test.ts",
     "worker/bondApy.test.ts",
     "worker/fspRewards.test.ts",
