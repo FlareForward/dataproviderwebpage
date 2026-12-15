@@ -13,6 +13,7 @@ import {
   QrCode,
   Loader2,
   Rabbit,
+  Smartphone,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "./Button";
@@ -29,6 +30,26 @@ interface WalletOption {
   color: string;
   /** WalletConnect-based options are only usable when a project id is set. */
   requiresWalletConnect?: boolean;
+}
+
+/**
+ * Shown first, and only when the page is open inside a mobile wallet's own
+ * browser (Bifrost and others): a phone or tablet with an injected provider.
+ * Desktop users keep the named extension options below.
+ */
+const WALLET_BROWSER_OPTION: WalletOption = {
+  id: "injected",
+  name: "This wallet's browser",
+  description: "Bifrost and other in-app wallet browsers",
+  icon: Smartphone,
+  color: "#EE1A58",
+};
+
+function inWalletBrowser(): boolean {
+  if (typeof window === "undefined") return false;
+  const hasProvider = Boolean((window as any).ethereum);
+  const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  return hasProvider && mobile;
 }
 
 const WALLET_OPTIONS: WalletOption[] = [
@@ -275,7 +296,10 @@ export function ConnectWallet({ size = "sm" }: { size?: "sm" | "md" | "lg" }) {
             </div>
 
             <div className="p-2 space-y-1.5">
-              {WALLET_OPTIONS.map((option) => {
+              {(inWalletBrowser()
+                ? [WALLET_BROWSER_OPTION, ...WALLET_OPTIONS]
+                : WALLET_OPTIONS
+              ).map((option) => {
                 const Icon = option.icon;
                 const disabled =
                   (option.requiresWalletConnect && !walletConnectEnabled) ||

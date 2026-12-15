@@ -67,6 +67,11 @@ const connectors = [
     },
   }),
   injected({ target: "metaMask" }),
+  // Generic injected provider (connector id "injected"): whatever wallet the
+  // page is running inside. This is how mobile wallets with a built-in browser
+  // (Bifrost and others) connect; they inject window.ethereum but are not one
+  // of the named wallets above.
+  injected(),
   ...(projectId
     ? [
         walletConnect({
